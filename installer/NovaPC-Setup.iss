@@ -104,13 +104,13 @@ function GetDriveTypeW(lpRootPathName: String): UINT;
 
 function FindFirstRemovableDrive(): String;
 var
-  Ch: Char;
+  I: Integer;
   Root: String;
 begin
   Result := '';
-  for Ch := 'D' to 'Z' do
+  for I := Ord('D') to Ord('Z') do
   begin
-    Root := Ch + ':\';
+    Root := Chr(I) + ':\';
     if GetDriveTypeW(Root) = 2 then
     begin
       Result := Root;
