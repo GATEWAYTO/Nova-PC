@@ -1,0 +1,68 @@
+name: Build Nova PC v4.2 Installer & Portable (Windows 10 & 11)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-win10-11:
+    name: Build NovaPC-Setup.exe & Portable (Windows 10 & 11)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Windows 10 & 11 dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile NovaPC.exe, NovaWatchdog.exe and NovaUSBWatcher.exe
+        run: python scripts/build_exe.py
+
+      - name: Build single NovaPC-Setup.exe installer with Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $defaultPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $defaultPath) {
+              $isccPath = $defaultPath
+            } else {
+              choco install innosetup -y --no-progress
+              $isccPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            }
+          } else {
+            $isccPath = $iscc.Source
+          }
+          & $isccPath "installer\NovaPC-Setup.iss"
+          if (-not (Test-Path "dist\installer\NovaPC-Setup.exe")) {
+            throw "NovaPC-Setup.exe was not generated!"
+          }
+          Get-FileHash "dist\installer\NovaPC-Setup.exe" -Algorithm SHA256 | Format-List
+
+      - name: Upload NovaPC-Setup.exe Windows Installer Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: NovaPC-v4.2-DualMode-Setup-Installer
+          path: dist/installer/NovaPC-Setup.exe
+          retention-days: 30
+
+      - name: Upload Windows 10/11 Portable Folder Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: NovaPC-v4.2-Win10-11-Portable
+          path: dist/NovaPC/
+          retention-days: 30

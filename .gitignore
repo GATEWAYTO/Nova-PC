@@ -1,0 +1,21 @@
+# Python & Build Artifacts
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.spec
+.venv/
+venv/
+
+# Portable Runtime Data (kept local on user PC)
+config/settings.json
+config/chat_history.db
+config/stop.flag
+config/novapc.pid
+logs/*.log
+downloads/*
+!downloads/.gitkeep
+models/vosk/*
+!models/vosk/.gitkeep
+models/ollama/*
+!models/ollama/.gitkeep

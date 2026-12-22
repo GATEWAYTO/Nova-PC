@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nova PC v4.0 — Quick-Answer Futuristic Cockpit</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="cyber-grid"></div>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="hud-header">
+      <div class="brand">
+        <div class="brand-dot" id="brandDot"></div>
+        <div>
+          <h1>NOVA PC v4.0</h1>
+          <div class="brand-sub" id="backendSub">Local-First Spatial Cockpit | Windows 10 & 11</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-active" id="quickBtn" onclick="toggleQuickMode()" title="Fast Concise Answers">QUICK Q&amp;A: ON</button>
+        <button class="btn btn-active" id="pinBtn" onclick="togglePin()" title="Toggle Always-on-Top">PINNED</button>
+        <button class="btn btn-success" onclick="runOptimize()">Optimize</button>
+        <button class="btn btn-warn" onclick="openModal('helpModal')">Help ?</button>
+        <button class="btn" onclick="openSetupModal()">Setup</button>
+        <button class="btn" onclick="openSettingsModal()">Settings</button>
+        <button class="btn" onclick="hideToTray()" title="Hide to System Tray (24/7 Active)">Hide</button>
+        <button class="btn btn-danger" onclick="confirmStopNova()">STOP NOVA PC</button>
+      </div>
+    </header>
+
+    <!-- Main Cockpit Grid -->
+    <main class="hud-main">
+      <!-- Left Neural Orb + Radial Gauges + Blind Voice Bar -->
+      <aside class="left-rail">
+        <div class="orb-wrap">
+          <canvas id="novaOrb" width="340" height="340"></canvas>
+          <div class="state-pill" id="statePill">24/7 ONLINE</div>
+        </div>
+
+        <div class="gauges-grid">
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 64 64">
+              <circle class="gauge-bg" cx="32" cy="32" r="26"></circle>
+              <circle class="gauge-fg" id="gCpu" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"></circle>
+            </svg>
+            <div class="gauge-val" id="vCpu">0%</div>
+            <div class="gauge-lbl">CPU</div>
+          </div>
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 64 64">
+              <circle class="gauge-bg" cx="32" cy="32" r="26"></circle>
+              <circle class="gauge-fg" id="gRam" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"></circle>
+            </svg>
+            <div class="gauge-val" id="vRam">0%</div>
+            <div class="gauge-lbl">RAM</div>
+          </div>
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 64 64">
+              <circle class="gauge-bg" cx="32" cy="32" r="26"></circle>
+              <circle class="gauge-fg" id="gDisk" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"></circle>
+            </svg>
+            <div class="gauge-val" id="vDisk">0%</div>
+            <div class="gauge-lbl">DISK</div>
+          </div>
+        </div>
+
+        <div class="net-card">
+          <div class="net-row"><span>Wi-Fi Speed</span><span class="net-val" id="vNet">↓0 ↑0 Mbps</span></div>
+          <div class="net-row"><span>RAM Free</span><span class="net-val" id="vRamFree">-- GB</span></div>
+          <div class="net-row"><span>Battery / Power</span><span class="net-val" id="vBatt">--</span></div>
+          <div class="net-row"><span>Temp Sensor</span><span class="net-val" id="vTemp">--</span></div>
+        </div>
+
+        <div class="a11y-box" aria-label="Blind Accessibility Quick Controls">
+          <div class="a11y-title">BLIND / HANDS-FREE CONTROLS</div>
+          <div class="a11y-grid">
+            <button class="a11y-btn" onclick="quickSlash('/read')" title="Ctrl+Alt+R">Read Screen</button>
+            <button class="a11y-btn" onclick="quickSlash('/buttons')" title="Ctrl+Alt+L">List Buttons</button>
+            <button class="a11y-btn" onclick="quickSlash('/windows')">Open Apps</button>
+            <button class="a11y-btn" onclick="quickSlash('/time')">Time & Batt</button>
+            <button class="a11y-btn" onclick="quickSlash('/vol down')">Vol -</button>
+            <button class="a11y-btn" onclick="quickSlash('/vol up')">Vol +</button>
+            <button class="a11y-btn" onclick="toggleDictation()" title="Ctrl+Alt+D">Live Dictate</button>
+            <button class="a11y-btn" onclick="quickSlash('/answer')">Answer Call</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Chat Feed + Banners + Input Dock -->
+      <section class="right-pane">
+        <div class="banner banner-pause" id="pauseBanner">
+          <span><strong>EMERGENCY STOP ACTIVE</strong> — Voice & automation paused. Type <code>resume</code> to unlock.</span>
+        </div>
+
+        <div class="banner banner-perm" id="permBanner">
+          <span id="permText">Permission requested...</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-success" onclick="resolveApproval(true)">Approve (Ctrl+Alt+Y)</button>
+            <button class="btn btn-danger" onclick="resolveApproval(false)">Deny (Ctrl+Alt+N)</button>
+          </div>
+        </div>
+
+        
+        <div class="banner banner-call" id="callBanner">
+          <span id="callText">Incoming call detected...</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-success" onclick="answerCall()">Answer (Ctrl+Alt+Y)</button>
+            <button class="btn btn-danger" onclick="declineCall()">Decline (Ctrl+Alt+N)</button>
+          </div>
+        </div>
+
+        <div class="banner banner-dictate" id="dictateBanner">
+          <span id="dictateText">LIVE DICTATION ACTIVE — Speak naturally; say "stop typing" to finish.</span>
+          <button class="btn btn-danger" onclick="toggleDictation()">Stop (Ctrl+Alt+D)</button>
+        </div>
+
+        <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
+        <div class="thinking-card" id="thinkingCard" aria-live="polite">
+          <div class="think-top">
+            <div class="think-phase"><span class="think-spinner"></span><span id="thinkPhase">Phase 1/4: Analyzing...</span></div>
+            <div class="think-metrics" id="thinkMetrics">Elapsed 00:00 | ETA ~8s</div>
+          </div>
+          <div class="think-bar-bg"><div class="think-bar-fg" id="thinkBar"></div></div>
+          <div class="think-detail" id="thinkDetail">Preparing request...</div>
+        </div>
+
+        <div class="input-dock">
+          <button class="btn btn-cyan" id="micBtn" onclick="startVoice()" title="Push-to-Talk (Ctrl+Alt+V)">MIC</button>
+          <button class="btn" onclick="stopSpeaking()" title="Mute Speech (Ctrl+Alt+X)">MUTE</button>
+          <input id="chatInput" type="text" placeholder="Ask Nova PC in Hindi, Hinglish, or English... (Ctrl+Alt+V Voice | Ctrl+Alt+R Read Screen | Ctrl+Alt+L List Buttons)" onkeydown="if(event.key==='Enter') sendChat();" />
+          <button class="btn btn-cyan" onclick="sendChat()">SEND</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL 1: ZERO-CLICK SETUP WIZARD -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>ZERO-CLICK LOCAL-FIRST SETUP & SELF-TEST</h2>
+        <button class="btn" onclick="closeModal('setupModal')">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-card">
+          <h3>1. Your PC Hardware & Recommended Local AI</h3>
+          <div class="code-box" id="hwSummary">Scanning PC hardware...</div>
+        </div>
+        <div class="form-card" style="border-color:var(--cyan);">
+          <h3>2. One-Click Native Local AI Install & Self-Test (127.0.0.1:11434)</h3>
+          <p style="color:var(--muted);margin-bottom:8px;">Pick a model (e.g. <strong>qwen3.5:4b</strong>) and click One-Click Setup. Nova PC installs/starts Ollama natively inside its own folder, downloads the model into <code>models/ollama/</code>, and runs a live self-test.</p>
+          <div class="row">
+            <label>Local Model:</label>
+            <select id="wizModel"></select>
+            <button class="btn btn-cyan" id="wizAutoBtn" onclick="runZeroClickSetup()">ONE-CLICK AUTO-SETUP & SELF-TEST</button>
+          </div>
+          <div class="status-line" id="wizStatus">Ready to set up isolated local AI...</div>
+        </div>
+        <div class="form-card">
+          <h3>3. Test Native Hindi Voice & Offline PDF Guide</h3>
+          <div class="row">
+            <button class="btn btn-cyan" onclick="testHindiGreeting()">Test Voice ('नमस्ते मालिक')</button>
+            <button class="btn" onclick="openPdfGuide()">Open Offline PDF Manual</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-cyan" onclick="closeModal('setupModal')">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: PROFESSIONAL SETTINGS STUDIO -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>NOVA PC v4.0 — SETTINGS STUDIO</h2>
+        <button class="btn" onclick="closeModal('settingsModal')">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="tabs">
+          <button class="tab-btn active" onclick="switchTab('settingsModal', 'stAi', this)">AI & Local Models</button>
+          <button class="tab-btn" onclick="switchTab('settingsModal', 'stVoice', this)">Voice & Blind Mode</button>
+          <button class="tab-btn" onclick="switchTab('settingsModal', 'stSys', this)">PC Control & 24/7</button>
+        </div>
+
+        <div class="tab-pane active" id="stAi">
+          <div class="form-card">
+            <h3>Backend Priority Mode</h3>
+            <div class="row">
+              <label>Routing Mode:</label>
+              <select id="sBackendMode">
+                <option value="local_first">local_first (Local Priority -> Cloud Fallback)</option>
+                <option value="local_server">local_server (100% Offline Local Only)</option>
+                <option value="auto_fallback">auto_fallback (Cloud -> Local)</option>
+                <option value="cloud_api">cloud_api (Cloud Only)</option>
+              </select>
+            </div>
+            <div class="row">
+              <label>Local Server URL:</label>
+              <input type="text" id="sLocalUrl" />
+            </div>
+            <div class="row">
+              <label>Active Local Model:</label>
+              <select id="sLocalModel"></select>
+              <button class="btn btn-cyan" onclick="pullModelFromSettings()">Pull Model</button>
+              <button class="btn" onclick="testProvider('local')">Test Local</button>
+            </div>
+            <div class="row">
+              <label>Local Timeout (sec):</label>
+              <input type="number" id="sLocalTimeout" min="30" max="600" />
+              <label class="chk"><input type="checkbox" id="sDisableThink" /> Disable Qwen Thinking Overhead (Faster CPU)</label>
+              <label class="chk"><input type="checkbox" id="sQuickMode" /> Quick-Answer Mode (Fast Concise Q&amp;A + Live Streaming)</label>
+            </div>
+            <div class="status-line" id="sAiStatus"></div>
+          </div>
+
+          <div class="form-card">
+            <h3>Optional Cloud API Keys (Backup / Cloud Mode)</h3>
+            <div class="row"><label>Gemini Key:</label><input type="password" id="kGemini" placeholder="Google Gemini API Key" /><button class="btn" onclick="testProvider('gemini')">Test</button></div>
+            <div class="row"><label>Groq Key:</label><input type="password" id="kGroq" placeholder="Groq API Key" /><button class="btn" onclick="testProvider('groq')">Test</button></div>
+            <div class="row"><label>OpenRouter Key:</label><input type="password" id="kOpenRouter" placeholder="OpenRouter API Key" /><button class="btn" onclick="testProvider('openrouter')">Test</button></div>
+            <div class="row"><label>xAI Grok Key:</label><input type="password" id="kGrok" placeholder="xAI Grok API Key" /><button class="btn" onclick="testProvider('grok')">Test</button></div>
+            <div class="row"><label>Cloudflare Key:</label><input type="password" id="kCf" placeholder="Cloudflare API Token" /><input type="text" id="kCfAcct" placeholder="Account ID" /></div>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="stVoice">
+          <div class="form-card">
+            <h3>Neural Voice Studio (Zero MP3 Files Saved to Disk)</h3>
+            <label class="chk"><input type="checkbox" id="sTtsEnabled" /> Enable Spoken Replies (RAM Stream + Offline SAPI5)</label>
+            <div class="row">
+              <label>Voice Mode:</label>
+              <select id="sVoiceMode">
+                <option value="multi_voice">multi_voice (Auto Hindi / Hinglish / English)</option>
+                <option value="hindi_native">hindi_native (Devanagari Hindi)</option>
+                <option value="hinglish">hinglish (Indian Hinglish)</option>
+                <option value="english_in">english_in (Indian English)</option>
+              </select>
+            </div>
+            <div class="row">
+              <label>Hindi Voice:</label>
+              <select id="sHindiVoice">
+                <option value="hi-IN-MadhurNeural">hi-IN-MadhurNeural (Male - Natural)</option>
+                <option value="hi-IN-SwaraNeural">hi-IN-SwaraNeural (Female - Natural)</option>
+              </select>
+            </div>
+            <div class="row">
+              <label>English Voice:</label>
+              <select id="sEngVoice">
+                <option value="en-IN-PrabhatNeural">en-IN-PrabhatNeural (Male)</option>
+                <option value="en-IN-NeerjaNeural">en-IN-NeerjaNeural (Female)</option>
+              </select>
+            </div>
+            <label class="chk"><input type="checkbox" id="sWakeWord" /> Enable Continuous Wake-Word Listening ('nova', 'namaste nova')</label>
+            <label class="chk"><input type="checkbox" id="sLidGreet" /> Laptop Hinge (Lid Open) & Screen Wake -> Say 'नमस्ते मालिक'</label>
+          </div>
+          <div class="form-card" style="border-color:var(--cyan);">
+            <h3>Blind / Hands-Free Accessibility Mode</h3>
+            <label class="chk"><input type="checkbox" id="sBlindMode" /> Enable Full Blind-Accessible Voice Controls</label>
+            <label class="chk"><input type="checkbox" id="sEarcons" /> Play Audio Earcons (Chimes for Listening / Success / Error)</label>
+            <label class="chk"><input type="checkbox" id="sAnnounceWin" /> Auto-Announce Window Title whenever active app changes</label>
+            <label class="chk"><input type="checkbox" id="sCallWatch" /> Incoming Call Watcher (Announce Phone Link / WhatsApp / Teams calls)</label>
+            <label class="chk"><input type="checkbox" id="sThinkPulse" /> Soft Audio Pulse while AI is thinking (&gt;10s, for Blind Mode)</label>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="stSys">
+          <div class="form-card">
+            <h3>24/7 Persistence & Safety</h3>
+            <label class="chk"><input type="checkbox" id="sAutoStart" /> Auto-Start Nova PC when Windows 10/11 boots</label>
+            <label class="chk"><input type="checkbox" id="sWatchdog" /> Run 24/7 Watchdog Guard (Only STOP NOVA PC shuts down)</label>
+            <label class="chk"><input type="checkbox" id="sAutoOpt" /> Auto-Optimize PC at Startup (Temp Cleanup + RAM Trim)</label>
+            <label class="chk"><input type="checkbox" id="sRequireY" /> Require Ctrl+Alt+Y Approval before Terminal / Write / Download / GUI clicks</label>
+          </div>
+          <div class="form-card">
+            <h3>Owner PC Control Permissions</h3>
+            <label class="chk"><input type="checkbox" id="pTerm" /> Terminal / Shell Access (CMD / PowerShell)</label>
+            <label class="chk"><input type="checkbox" id="pFiles" /> Apps, Files & Office Docs (.docx, .xlsx, .pdf)</label>
+            <label class="chk"><input type="checkbox" id="pWeb" /> Web Browser & YouTube Playback</label>
+            <label class="chk"><input type="checkbox" id="pDl" /> Download Files into NovaPC/downloads/</label>
+            <label class="chk"><input type="checkbox" id="pScreen" /> Screen Narration & Offline OCR</label>
+            <label class="chk"><input type="checkbox" id="pGui" /> Mouse & Keyboard GUI Automation (PyAutoGUI)</label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('settingsModal')">Cancel</button>
+        <button class="btn btn-cyan" onclick="saveSettings()">Save & Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: HELP, HOTKEYS & DETAILED BACKEND GUIDE -->
+  <div class="modal-backdrop" id="helpModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>HELP, GLOBAL HOTKEYS & BLIND VOICE COMMANDS</h2>
+        <button class="btn" onclick="closeModal('helpModal')">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="tabs">
+          <button class="tab-btn active" onclick="switchTab('helpModal', 'hHotkeys', this)">10 Global Hotkeys</button>
+          <button class="tab-btn" onclick="switchTab('helpModal', 'hBlind', this)">Blind Voice Commands</button>
+          <button class="tab-btn" onclick="switchTab('helpModal', 'hBackend', this)">Local Backend CMD</button>
+        </div>
+        <div class="tab-pane active" id="hHotkeys">
+          <div class="code-box">Ctrl + Alt + V      | Push-to-Talk Voice (Hindi, Hinglish, English)
+Ctrl + Alt + Space  | Quick Type (open futuristic HUD & focus input)
+Ctrl + Alt + H      | Show / Hide Floating Cockpit HUD
+Ctrl + Alt + X      | Mute speech immediately & hide HUD
+Ctrl + Alt + Y      | Approve pending guarded PC action
+Ctrl + Alt + N      | Deny pending guarded PC action
+Ctrl + Alt + End    | EMERGENCY STOP (pauses all until you type 'resume')
+Ctrl + Alt + R      | [BLIND MODE] Read Active Window & Screen Text Aloud
+Ctrl + Alt + L      | [BLIND MODE] List Clickable Buttons & Links Aloud</div>
+        </div>
+        <div class="tab-pane" id="hBlind">
+          <div class="code-box">Speak naturally OR type these instant slash commands:
+  /read              -> Read all visible text on screen (UIA + Offline OCR)
+  /where             -> Announce active app & currently focused button/box
+  /buttons           -> List all clickable buttons/links by number (1, 2, 3...)
+  /click 3           -> Click item #3 (or /click Save) — ZERO mouse needed!
+  /windows           -> Read list of all open apps on your PC
+  /switch Chrome     -> Switch focus directly to Chrome (or any open app)
+  /vol 60            -> Set volume to 60% (or /vol up, /vol down, /vol mute)
+  /bright 70         -> Set laptop screen brightness to 70%
+  /clip              -> Read clipboard content aloud
+  /time              -> Announce current time, date & battery percentage
+  /youtube <song>    -> Play YouTube video directly
+  /dictate           -> Start/Stop continuous voice typing in any app
+  /answer /decline   -> Answer or decline Phone Link / WhatsApp / Teams calls
+  /hangup            -> End an active call
+  /status /optimize  -> Live PC sensors or optimize RAM/temp</div>
+        </div>
+        <div class="tab-pane" id="hBackend">
+          <div class="form-card">
+            <h3>Isolated Local Ollama Commands (127.0.0.1:11434)</h3>
+            <div class="code-box">taskkill /IM "ollama app.exe" /F &amp; taskkill /IM "ollama.exe" /F
+set OLLAMA_HOST=127.0.0.1:11434 &amp;&amp; ollama serve
+ollama pull qwen3.5:4b
+curl http://127.0.0.1:11434/api/tags</div>
+            <div class="row" style="margin-top:10px;">
+              <button class="btn btn-cyan" onclick="openPdfGuide()">Open Complete Offline PDF Manual</button>
+              <button class="btn" onclick="testProvider('local')">Test Local Server Now</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-cyan" onclick="closeModal('helpModal')">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
