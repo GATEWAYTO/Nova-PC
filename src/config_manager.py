@@ -14,7 +14,8 @@ LOCAL_MODEL_CATALOG: List[Dict[str, str]] = [
     {"tag": "gemma3:1b", "name": "Gemma 3 (1B) - Compact Google", "params": "1B", "size": "~0.8-1.0 GB", "ram": "4-8 GB RAM", "best_for": "Lightweight daily chat & quick commands"},
     {"tag": "llama3.2:1b", "name": "Llama 3.2 (1B) - Meta Edge", "params": "1B", "size": "~1.3 GB", "ram": "8 GB RAM", "best_for": "Fast local assistant & rewriting tasks"},
     {"tag": "qwen2.5:1.5b", "name": "Qwen 2.5 (1.5B) - Multilingual", "params": "1.5B", "size": "~1.0 GB", "ram": "8 GB RAM", "best_for": "Good Hindi/Hinglish understanding on low RAM"},
-    {"tag": "qwen3.5:2b", "name": "Qwen 3.5 (2B) - Compact Vision", "params": "2B", "size": "2.7-3.1 GB", "ram": "8 GB RAM", "best_for": "Multimodal chat, tools & thinking on laptops"},
+    {"tag": "qwen3.5:2b", "name": "Qwen 3.5 (2B) - Best for 4GB GPU (GTX 1650)", "params": "2B", "size": "1.9-2.7 GB", "ram": "4GB VRAM / 8GB RAM", "best_for": "Fits 100% in GTX 1650 4GB VRAM (~25-32 tok/s)"},
+    {"tag": "qwen3:4b", "name": "Qwen 3 (4B) - Fast 4GB GPU Fit", "params": "4B", "size": "~2.5 GB", "ram": "4GB VRAM / 8GB RAM", "best_for": "Fast Q&A + Hindi/Hinglish inside 4GB VRAM"},
     {"tag": "llama3.2:3b", "name": "Llama 3.2 (3B) - Balanced", "params": "3B", "size": "~2.0 GB", "ram": "8 GB RAM", "best_for": "Balanced daily chat, summarization & tools"},
     {"tag": "qwen2.5:3b", "name": "Qwen 2.5 (3B) - Multilingual Pro", "params": "3B", "size": "~1.9 GB", "ram": "8 GB RAM", "best_for": "Strong Hindi, Hinglish & PC tool calling"},
     {"tag": "gemma3:4b", "name": "Gemma 3 (4B) - Vision + Chat", "params": "4B", "size": "~3.3 GB", "ram": "8-12 GB RAM", "best_for": "Screen narration (vision) + general chat"},
@@ -36,13 +37,14 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
         "first_run_completed": False,
         "theme": "amoled_cyan",
         "always_on_top": True,
+        "glass_opacity": 0.94,
         "start_minimized": False,
     },
     "ai": {
         # Local server is PRIORITY by default ("local_first": Local -> Cloud fallback)
         "backend_mode": "local_first",  # "local_first", "local_server", "cloud_api", "auto_fallback"
         "active_cloud_provider": "gemini",
-        "fallback_order": ["local", "gemini", "groq", "openrouter", "grok", "cloudflare"],
+        "fallback_order": ["local", "gemini", "groq", "openai", "anthropic", "openrouter", "grok", "cloudflare"],
         "temperature": 0.6,
         "max_tokens": 1024,
         "quick_answer_mode": True,
@@ -57,6 +59,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
         "providers": {
             "gemini": {"api_key": "", "model": "gemini-3.5-flash", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"},
             "groq": {"api_key": "", "model": "llama-3.3-70b-versatile", "base_url": "https://api.groq.com/openai/v1/chat/completions"},
+            "openai": {"api_key": "", "model": "gpt-4o-mini", "base_url": "https://api.openai.com/v1/chat/completions"},
+            "anthropic": {"api_key": "", "model": "claude-3-5-haiku-latest", "base_url": "https://api.anthropic.com/v1/messages"},
             "openrouter": {"api_key": "", "model": "openrouter/free", "base_url": "https://openrouter.ai/api/v1/chat/completions"},
             "grok": {"api_key": "", "model": "grok-4.7", "base_url": "https://api.x.ai/v1/chat/completions"},
             "cloudflare": {"api_key": "", "account_id": "", "model": "@cf/meta/llama-3.1-8b-instruct", "base_url": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions"},
@@ -70,6 +74,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
             "disable_thinking": True,
             "portable_models_dir": True,
             "isolated_native_install": True,
+            "flash_attention": True,
+            "kv_cache_type": "q8_0",
         },
     },
     "voice": {

@@ -1,25 +1,29 @@
 from __future__ import annotations
 
 """
-Nova PC v4.0 — Quick-Answer Futuristic Spatial Cockpit (Windows 10 & 11).
+Nova PC v5.0 — Frameless ITACHI-Style Glass Cockpit (Windows 10 & 11).
 Integrates:
-  - Live Thinking Phase Tracker, Progress Bar, Elapsed Timer & Dynamic ETA
-  - Word-by-word SSE Token Streaming + Quick-Answer Mode (fast concise replies)
-  - Incoming Call Watcher (Phone Link / WhatsApp / Teams / Zoom / Meet) + Voice Answer/Decline
-  - Live Hands-Free Dictation Mode (Ctrl+Alt+D / 'start typing' -> types in any app until 'stop typing')
+  - Frameless 3-Column Translucent Glass HUD (Top Clock, Reticle Orb, Day Planner, Storage Bars, Bottom Dock)
+  - Visual Explanation Board (Offline SVG diagrams, flowcharts & charts via <visual title="..."><svg>...</svg></visual> or /diagram)
+  - Day Planner with Proactive Voice Reminders + Permanent Long-Term Memory Vault (SQLite)
+  - Quick-Answer SSE Streaming + 4-Phase Thinking Tracker, Elapsed Timer, Dynamic ETA & Blind Audio Pulse
+  - Incoming Call Watcher (Phone Link / WhatsApp / Teams / Zoom / Meet) + Live Dictation (English & Hindi)
+  - 7 Cloud AI Providers (Gemini, Groq, OpenAI, Anthropic, OpenRouter, Grok, Cloudflare) + Local Ollama (GTX 1650 Flash Attention)
   - 10 Global Hotkeys + Full Blind Accessibility Engine + 24/7 Watchdog
 """
 
+import ctypes
 import json
 import logging
 import os
 import platform
+import re
 import subprocess
 import threading
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from PIL import Image
 
@@ -35,19 +39,26 @@ from src.system.hotkeys import GlobalHotkeyManager
 from src.system.monitor import SystemMonitor
 from src.system.optimizer import run_startup_optimization
 from src.system.persistence import set_prevent_sleep, set_windows_autostart
+from src.system.planner_memory import PlannerMemoryManager, PlannerReminderWatcher
 from src.voice.stt import VoiceListener
 from src.voice.tts import VoiceSpeaker
 
 logger = logging.getLogger("NovaPC.Cockpit")
 
 GUARDED_TOOLS = {"run_terminal", "write_file", "download_file", "gui_action"}
+VISUAL_BLOCK_RE = re.compile(
+    r'<visual(?:\s+title="([^"]*)")?\s*>(.*?)</visual>', re.DOTALL | re.IGNORECASE
+)
+RAW_SVG_RE = re.compile(r"(<svg[\s\S]*?</svg>)", re.IGNORECASE)
 
 ACTION_KEYWORDS = (
-    "open ", "launch ", "play ", "youtube", "volume", "brightness", "click ", "button",
-    "screen", "read ", "window", "switch ", "minimize", "maximize", "close ", "type ",
-    "clipboard", "terminal", "cmd", "download", "optimize", "status", "battery", "file",
-    "folder", "create ", "write ", "call", "answer", "decline", "hang up", "dictat",
-    "खोलो", "चलाओ", "क्लिक", "पढ़ो", "आवाज़", "कॉल", "बंद करो",
+    "open ", "launch ", "play ", "pause", "next track", "previous track", "youtube", "volume",
+    "brightness", "click ", "button", "screen", "read ", "window", "switch ", "minimize",
+    "maximize", "close ", "type ", "clipboard", "terminal", "cmd", "download", "optimize",
+    "status", "battery", "file", "folder", "find ", "search ", "create ", "write ", "call",
+    "answer", "decline", "hang up", "dictat", "task", "planner", "remind", "schedule",
+    "remember", "memory", "picture", "diagram", "flowchart", "draw ", "chart", "visual",
+    "खोलो", "चलाओ", "क्लिक", "पढ़ो", "आवाज़", "कॉल", "बंद करो", "याद रखो", "चित्र",
 )
 
 
@@ -56,6 +67,44 @@ def _get_hud_index_path() -> Path:
     if bundle.exists():
         return bundle
     return Path(__file__).resolve().parent / "hud" / "index.html"
+
+
+def _apply_win32_glass_opacity(window_title: str, opacity: float = 0.94) -> None:
+    """Apply subtle Win32 translucent glass opacity to the frameless cockpit window."""
+    if platform.system() != "Windows":
+        return
+    try:
+        alpha = max(180, min(255, int(opacity * 255)))
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, window_title)
+        if not hwnd:
+            return
+        GWL_EXSTYLE = -20
+        WS_EX_LAYERED = 0x00080000
+        LWA_ALPHA = 0x02
+        style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED)
+        user32.SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA)
+    except Exception:
+        pass
+
+
+def _extract_visual_svg(text: str) -> Tuple[str, Optional[Tuple[str, str]]]:
+    """Extract <visual title='...'><svg>...</svg></visual> (or raw <svg>) and return (clean_text, (title, svg))."""
+    m = VISUAL_BLOCK_RE.search(text)
+    if m:
+        title = (m.group(1) or "Visual Diagram").strip()
+        inner = m.group(2).strip()
+        svg_m = RAW_SVG_RE.search(inner)
+        svg = svg_m.group(1) if svg_m else inner
+        clean = (text[: m.start()] + text[m.end() :]).strip()
+        return clean or f"Here is the visual diagram for {title}.", (title, svg)
+    svg_m = RAW_SVG_RE.search(text)
+    if svg_m:
+        svg = svg_m.group(1)
+        clean = (text[: svg_m.start()] + text[svg_m.end() :]).strip()
+        return clean or "Visual diagram displayed on the Visual Board.", ("Visual Diagram", svg)
+    return text, None
 
 
 class NovaCockpitApp:
@@ -86,11 +135,13 @@ class NovaCockpitApp:
         self._pending_desc = ""
 
         self.accessibility = BlindControlEngine()
+        self.planner_memory = PlannerMemoryManager()
         self.bootstrap = LocalBootstrapManager(config=self.config, router=self.router, monitor=self.monitor)
         self.tools = PCToolExecutor(
             config=self.config,
             monitor=self.monitor,
             accessibility=self.accessibility,
+            planner_memory=self.planner_memory,
             screen_vision_callback=self._vision_screen_narrate,
         )
         self.listener = VoiceListener(
@@ -107,6 +158,10 @@ class NovaCockpitApp:
             is_enabled_cb=lambda: bool(self.config.get("accessibility", "incoming_call_watcher", default=True)) and not self._paused,
             on_incoming_call=self._on_incoming_call,
             on_call_cleared=self._on_call_cleared,
+        )
+        self.reminder_watcher = PlannerReminderWatcher(
+            manager=self.planner_memory,
+            on_due=self._on_task_due,
         )
         self.focus_announcer = WindowFocusAnnouncer(
             engine=self.accessibility,
@@ -149,8 +204,9 @@ class NovaCockpitApp:
 
     def _ui_append(self, role: str, text: str, meta: str = "") -> None:
         ts = datetime.now().strftime("%H:%M")
-        js = f"window.novaAppendMessage({json.dumps(role)}, {json.dumps(text)}, {json.dumps(meta)}, {json.dumps(ts)});"
-        self._eval_js(js)
+        self._eval_js(
+            f"window.novaAppendMessage({json.dumps(role)}, {json.dumps(text)}, {json.dumps(meta)}, {json.dumps(ts)});"
+        )
 
     def _ui_state(self, label: str) -> None:
         if self._paused:
@@ -160,27 +216,32 @@ class NovaCockpitApp:
 
     def _ui_backend_sub(self) -> str:
         mode = self.config.get("ai", "backend_mode", default="local_first")
-        local_m = self.config.get("ai", "local", "model", default="qwen3.5:4b")
-        qm = "Quick Q&A" if self.config.get("ai", "quick_answer_mode", default=True) else "Full Mode"
-        sub = f"Mode: {mode} | Model: {local_m} | {qm} | Blind & Call Control Ready"
+        local_m = self.config.get("ai", "local", "model", default="qwen3.5:2b")
+        qm = "Quick Q&A" if self.config.get("ai", "quick_answer_mode", default=True) else "Full"
+        sub = f"{mode} • {local_m} • {qm}"
         self._eval_js(f"window.novaSetBackendSub({json.dumps(sub)});")
         self._eval_js(f"window.novaSetQuickBadge({json.dumps(bool(self.config.get('ai', 'quick_answer_mode', default=True)))});")
         return sub
+
+    def _sync_planner_and_memory(self) -> None:
+        self._eval_js(f"window.novaRenderTasks({json.dumps(self.planner_memory.list_tasks())});")
+        self._eval_js(f"window.novaRenderMemories({json.dumps(self.planner_memory.list_memories())});")
 
     # ------------------------------------------------------------------
     # JS API Bridge Methods (window.pywebview.api.*)
     # ------------------------------------------------------------------
     def on_hud_ready(self) -> None:
         self._ui_backend_sub()
-        recent = self.config.get_recent_messages(limit=20)
+        self._sync_planner_and_memory()
+        recent = self.config.get_recent_messages(limit=18)
         if not recent:
             self._ui_append(
                 "assistant",
-                "नमस्ते मालिक! Nova PC v4.0 (Quick-Answer Futuristic Cockpit) 24/7 तैयार है।\n"
-                "• Quick Answers + Live Thinking Phases & ETA built-in!\n"
-                "• Hotkeys: Ctrl+Alt+V (Voice) | Ctrl+Alt+D (Live Dictation) | Ctrl+Alt+R (Read Screen) | Ctrl+Alt+L (Buttons)\n"
-                "• Incoming Call Watcher active for Phone Link, WhatsApp & Teams (Ctrl+Alt+Y Answer / Ctrl+Alt+N Decline).",
-                meta="Ready",
+                "नमस्ते मालिक! Nova PC v5.0 Frameless Glass Cockpit तैयार है।\n"
+                "• Visual Board: ask 'explain CPU with a picture' or /diagram <topic>\n"
+                "• Day Planner & Permanent Memory Vault live on the right panel\n"
+                "• 10 Hotkeys: Ctrl+Alt+V (Voice) | Ctrl+Alt+D (Dictate) | Ctrl+Alt+R (Read Screen) | Ctrl+Alt+H (Toggle HUD)",
+                meta="v5.0 Ready",
             )
         else:
             for m in recent:
@@ -189,9 +250,39 @@ class NovaCockpitApp:
         if not self.config.get("app", "first_run_completed", default=False):
             self._eval_js("window.novaOpenSetup();")
 
+    # Planner & Memory API
+    def get_planner_tasks(self) -> List[Dict[str, Any]]:
+        return self.planner_memory.list_tasks()
+
+    def add_planner_task(self, title: str, due_time: str = "") -> List[Dict[str, Any]]:
+        if (title or "").strip():
+            self.planner_memory.add_task(title, due_time)
+            self._earcon("success")
+        return self.planner_memory.list_tasks()
+
+    def toggle_planner_task(self, task_id: int) -> List[Dict[str, Any]]:
+        self.planner_memory.toggle_task(int(task_id))
+        return self.planner_memory.list_tasks()
+
+    def delete_planner_task(self, task_id: int) -> List[Dict[str, Any]]:
+        self.planner_memory.delete_task(int(task_id))
+        return self.planner_memory.list_tasks()
+
+    def get_memories(self) -> List[Dict[str, Any]]:
+        return self.planner_memory.list_memories()
+
+    def add_memory(self, fact: str) -> List[Dict[str, Any]]:
+        if (fact or "").strip():
+            self.planner_memory.add_memory(fact)
+            self._earcon("success")
+        return self.planner_memory.list_memories()
+
+    def delete_memory(self, memory_id: int) -> List[Dict[str, Any]]:
+        self.planner_memory.delete_memory(int(memory_id))
+        return self.planner_memory.list_memories()
+
     def toggle_quick_mode(self) -> bool:
-        cur = bool(self.config.get("ai", "quick_answer_mode", default=True))
-        nxt = not cur
+        nxt = not bool(self.config.get("ai", "quick_answer_mode", default=True))
         self.config.set("ai", "quick_answer_mode", nxt)
         self._ui_backend_sub()
         return nxt
@@ -223,7 +314,6 @@ class NovaCockpitApp:
                 self._ui_append("system", "Emergency Stop active. Type 'resume' to unlock.")
             return
 
-        # Fast voice/slash intercepts for Calls & Live Dictation (instant — 0s wait)
         if low in ("/dictate", "start dictation", "start typing", "टाइपिंग शुरू करो"):
             self.dictation.toggle()
             return
@@ -316,19 +406,23 @@ class NovaCockpitApp:
 
     def get_bootstrap_info(self) -> Dict[str, Any]:
         info = self.monitor.get_static_pc_info()
+        vram = self.bootstrap.detect_nvidia_vram_gb()
+        best = self.bootstrap.choose_best_model_for_pc()
+        gpu_line = f"NVIDIA {vram} GB VRAM (Flash Attention + q8_0 KV Cache ON)" if vram > 0 else "CPU-Only Mode (Zero-GPU Ready)"
         pdf_ok = "Bundled & Ready" if get_guide_pdf_path().exists() else "Auto-extracts on launch"
         summary = (
             f"PC Name         : {info['hostname']}\n"
             f"OS              : {info['os']}\n"
             f"CPU             : {info['processor']} ({info['cpu_cores_logical']} threads)\n"
             f"Detected RAM    : {info['ram_total_gb']} GB\n"
-            f"Recommended LLM : {info['recommended_local_model']}\n"
+            f"GPU Detection   : {gpu_line}\n"
+            f"Recommended LLM : {best}\n"
             f"Offline PDF     : {pdf_ok} (docs/NovaPC_Complete_Guide.pdf)"
         )
         return {
             "summary": summary,
             "catalog": LOCAL_MODEL_CATALOG,
-            "recommended_tag": self.config.get("ai", "local", "model", default=self.bootstrap.choose_best_model_for_pc()),
+            "recommended_tag": best,
         }
 
     def run_zero_click_setup(self, model_tag: str) -> None:
@@ -351,16 +445,20 @@ class NovaCockpitApp:
     def save_settings_payload(self, d: Dict[str, Any]) -> bool:
         self.config.set("ai", "backend_mode", d.get("backend_mode", "local_first"))
         self.config.set("ai", "local", "base_url", d.get("local_url", "http://127.0.0.1:11434/v1/chat/completions"))
-        self.config.set("ai", "local", "model", d.get("local_model", "qwen3.5:4b"))
+        self.config.set("ai", "local", "model", d.get("local_model", "qwen3.5:2b"))
         self.config.set("ai", "local", "read_timeout_seconds", int(d.get("local_timeout", 300)))
         self.config.set("ai", "local", "disable_thinking", bool(d.get("disable_thinking", True)))
+        if "flash_attention" in d:
+            self.config.set("ai", "local", "flash_attention", bool(d["flash_attention"]))
         if "quick_answer_mode" in d:
             self.config.set("ai", "quick_answer_mode", bool(d["quick_answer_mode"]))
 
         keys = d.get("keys") or {}
-        for k in ("gemini", "groq", "openrouter", "grok", "cloudflare"):
-            self.config.set("ai", "providers", k, "api_key", keys.get(k, ""))
-        self.config.set("ai", "providers", "cloudflare", "account_id", keys.get("cloudflare_account", ""))
+        for k in ("gemini", "groq", "openai", "anthropic", "openrouter", "grok", "cloudflare"):
+            if k in keys:
+                self.config.set("ai", "providers", k, "api_key", keys.get(k, ""))
+        if "cloudflare_account" in keys:
+            self.config.set("ai", "providers", "cloudflare", "account_id", keys.get("cloudflare_account", ""))
 
         v = d.get("voice") or {}
         for vk in ("tts_enabled", "voice_mode", "hindi_voice", "english_voice", "wake_word_enabled", "greet_on_lid_open"):
@@ -418,6 +516,7 @@ class NovaCockpitApp:
         self.listener.stop_wake_listener()
         self.dictation.stop()
         self.call_watcher.stop()
+        self.reminder_watcher.stop()
         self.hotkeys.stop()
         self.focus_announcer.stop()
         if self._tray_icon:
@@ -434,8 +533,15 @@ class NovaCockpitApp:
                 pass
 
     # ------------------------------------------------------------------
-    # Call Watcher, Dictation & Hotkey Callbacks
+    # Event Callbacks
     # ------------------------------------------------------------------
+    def _on_task_due(self, task: Dict[str, Any]) -> None:
+        self._earcon("approval_needed")
+        self.show_from_tray()
+        msg = f"⏰ REMINDER: {task['title']} ({task['due_time']})"
+        self._ui_append("system", msg)
+        self.speaker.speak(f"मालिक, रिमाइंडर है: {task['title']}", force_hindi=True, priority=True)
+
     def _on_incoming_call(self, source: str, title: str) -> None:
         self._earcon("incoming_call")
         self.show_from_tray()
@@ -538,7 +644,7 @@ class NovaCockpitApp:
         return bool(self._approval_result)
 
     # ------------------------------------------------------------------
-    # Main AI Turn with Live Thinking Phases, ETA, Audio Pulse & Streaming
+    # Main AI Turn (Quick-Answer Streaming, Thinking Phases, Visual SVG Board & Tools)
     # ------------------------------------------------------------------
     def _needs_pc_tools(self, user_text: str) -> bool:
         low = user_text.lower()
@@ -547,24 +653,34 @@ class NovaCockpitApp:
     def _process_turn(self, user_text: str) -> None:
         pulse_stop = threading.Event()
         try:
-            slash = self.tools.try_slash_command(user_text)
-            if slash:
-                tname, tout = slash
-                self.config.add_message("assistant", tout, provider=f"Tool:{tname}")
-                self._ui_append("assistant", tout, meta=f"Tool: {tname}")
-                self._earcon("success")
-                self._ui_state("SPEAKING")
-                self.speaker.speak(tout[:450])
-                return
+            # Handle /diagram <topic> explicitly
+            is_diagram_cmd = user_text.lower().startswith("/diagram ")
+            prompt_text = user_text
+            if is_diagram_cmd:
+                topic = user_text[9:].strip()
+                prompt_text = (
+                    f"Explain '{topic}' clearly in 3 short sentences AND draw a clean dark-theme SVG diagram "
+                    f'(viewBox="0 0 640 360", background #040d17, cyan #00e5ff shapes & white labels) '
+                    f'inside <visual title="{topic}"><svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg">...</svg></visual>.'
+                )
+            else:
+                slash = self.tools.try_slash_command(user_text)
+                if slash:
+                    tname, tout = slash
+                    self.config.add_message("assistant", tout, provider=f"Tool:{tname}")
+                    self._ui_append("assistant", tout, meta=f"Tool: {tname}")
+                    self._sync_planner_and_memory()
+                    self._earcon("success")
+                    self._ui_state("SPEAKING")
+                    self.speaker.speak(tout[:450])
+                    return
 
-            # Start Live Thinking Phase Tracker (Phase 1/4)
-            quick_mode = bool(self.config.get("ai", "quick_answer_mode", default=True))
-            needs_tools = self._needs_pc_tools(user_text)
+            quick_mode = bool(self.config.get("ai", "quick_answer_mode", default=True)) and not is_diagram_cmd
+            needs_tools = self._needs_pc_tools(user_text) or is_diagram_cmd
             self._eval_js(
-                'window.novaStartThinking("Phase 1/4: Analyzing Question", "Preparing compact fast context...", 15, 10);'
+                'window.novaStartThinking("Phase 1/4: Analyzing Question", "Preparing fast context & memory vault...", 15, 8);'
             )
 
-            # Soft background audio pulse every 12s while thinking (helps blind users know AI is still working)
             def _pulse_loop():
                 while not pulse_stop.wait(12.0):
                     if self.config.get("accessibility", "thinking_audio_pulse", default=True):
@@ -579,17 +695,17 @@ class NovaCockpitApp:
                 "english_in": "Reply concisely in clear Indian English.",
                 "multi_voice": "Match the user's language (Hindi, Hinglish, or English) and answer quickly and directly.",
             }.get(vmode, "")
+            mem_block = self.planner_memory.format_memory_prompt()
 
             if quick_mode and not needs_tools:
-                # Ultra-fast compact prompt for quick general Q&A (dramatically faster on CPU!)
                 full_sys = (
-                    "You are Nova PC, a fast, helpful personal AI assistant. "
-                    "Give direct, clear, concise answers in 2-5 sentences unless asked for more. "
-                    f"{lang_rule}"
+                    "You are Nova PC, a fast personal AI assistant. Give direct, concise answers in 2-5 sentences. "
+                    f"{lang_rule}\n{mem_block}"
                 )
             else:
                 base_sys = self.config.get("ai", "system_prompt", default="")
-                full_sys = f"{base_sys}\n{lang_rule}\n\n{self.monitor.format_ai_context()}\n{TOOLS_SYSTEM_INSTRUCTIONS}"
+                plan_block = self.planner_memory.format_planner_prompt()
+                full_sys = f"{base_sys}\n{lang_rule}\n{mem_block}\n{plan_block}\n\n{self.monitor.format_ai_context()}\n{TOOLS_SYSTEM_INSTRUCTIONS}"
 
             def _on_phase(phase: str, detail: str, pct: int, eta: int) -> None:
                 self._eval_js(
@@ -597,15 +713,14 @@ class NovaCockpitApp:
                 )
 
             def _on_token(_piece: str, full_so_far: str, tok_count: int, tps: float) -> None:
-                # Don't flash raw <tool> JSON during streaming
-                if "<tool>" not in full_so_far:
+                if "<tool>" not in full_so_far and "<visual" not in full_so_far and "<svg" not in full_so_far:
                     self._eval_js(
                         f"window.novaStreamToken({json.dumps(full_so_far)}, {int(tok_count)}, {float(tps):.2f});"
                     )
 
             history = self.config.get_recent_messages(limit=12)
             reply, provider = self.router.chat(
-                user_text=user_text,
+                user_text=prompt_text,
                 history=history[:-1],
                 system_prompt=full_sys,
                 quick_mode=(quick_mode and not needs_tools),
@@ -628,6 +743,7 @@ class NovaCockpitApp:
                 self._ui_state(f"RUNNING {tname}")
                 tool_out = self.tools.execute(tname, targs)
                 self._ui_append("system", f"[{tname}]\n{tool_out}")
+                self._sync_planner_and_memory()
 
                 _on_phase("Phase 4/4: Summarizing Result", "Preparing short spoken answer...", 92, 4)
                 followup_prompt = f"Tool '{tname}' returned:\n{tool_out}\n\nGive a short, clear spoken summary for the owner."
@@ -638,15 +754,20 @@ class NovaCockpitApp:
                     quick_mode=True,
                 )
 
+            clean_reply, visual_data = _extract_visual_svg(reply)
+            if visual_data:
+                v_title, v_svg = visual_data
+                self._eval_js(f"window.novaShowVisual({json.dumps(v_title)}, {json.dumps(v_svg)});")
+
             _on_phase("Phase 4/4: Voice Ready", "Finishing response...", 100, 1)
-            self.config.add_message("assistant", reply, provider=provider)
+            self.config.add_message("assistant", clean_reply, provider=provider)
             ts = datetime.now().strftime("%H:%M")
             self._eval_js(
-                f"window.novaFinishThinking('assistant', {json.dumps(reply)}, {json.dumps(provider)}, {json.dumps(ts)});"
+                f"window.novaFinishThinking('assistant', {json.dumps(clean_reply)}, {json.dumps(provider)}, {json.dumps(ts)});"
             )
             self._earcon("success")
             self._ui_state("SPEAKING")
-            self.speaker.speak(reply)
+            self.speaker.speak(clean_reply)
         except Exception as exc:
             logger.exception("Turn failed: %s", exc)
             self._earcon("error")
@@ -666,7 +787,8 @@ class NovaCockpitApp:
         while self._running:
             try:
                 s = self.monitor.get_snapshot()
-                d0 = s["disks"][0] if s.get("disks") else {"percent": 0}
+                disks = s.get("disks") or []
+                d0 = disks[0] if disks else {"percent": 0}
                 batt = s["battery"]
                 btxt = f"{int(batt['percent'])}% {'⚡' if batt['plugged'] else 'BAT'}" if batt["present"] and batt["percent"] is not None else "AC Power"
                 temps = s.get("temperatures") or {}
@@ -675,6 +797,7 @@ class NovaCockpitApp:
                     "cpu_percent": s["cpu_percent"],
                     "ram_percent": s["ram_percent"],
                     "disk_percent": d0["percent"],
+                    "disks": [{"mount": d.get("mount", "C:"), "percent": d.get("percent", 0)} for d in disks[:6]],
                     "net_down_mbps": s["net_down_mbps"],
                     "net_up_mbps": s["net_up_mbps"],
                     "ram_free_gb": s["ram_free_gb"],
@@ -695,7 +818,7 @@ class NovaCockpitApp:
                 png = get_asset_path("icon.png")
                 img = Image.open(png) if png.exists() else Image.new("RGB", (64, 64), color=(0, 229, 255))
                 menu = pystray.Menu(
-                    pystray.MenuItem("Open Futuristic Cockpit (Ctrl+Alt+H)", lambda _i, _m: self.show_from_tray(), default=True),
+                    pystray.MenuItem("Open Glass Cockpit (Ctrl+Alt+H)", lambda _i, _m: self.show_from_tray(), default=True),
                     pystray.MenuItem("Toggle Live Dictation (Ctrl+Alt+D)", lambda _i, _m: self.toggle_dictation()),
                     pystray.MenuItem("Read Screen Aloud (Ctrl+Alt+R)", lambda _i, _m: self.send_message("/read")),
                     pystray.MenuItem("List Buttons Aloud (Ctrl+Alt+L)", lambda _i, _m: self.send_message("/buttons")),
@@ -703,7 +826,7 @@ class NovaCockpitApp:
                     pystray.MenuItem("Open Offline PDF Manual", lambda _i, _m: self.open_pdf_guide()),
                     pystray.MenuItem("Optimize PC", lambda _i, _m: self.optimize_pc()),
                 )
-                self._tray_icon = pystray.Icon("NovaPC", img, "Nova PC v4.0 (24/7 Local-First)", menu)
+                self._tray_icon = pystray.Icon("NovaPC", img, "Nova PC v5.0 (Glass Cockpit)", menu)
                 self._tray_icon.run()
             except Exception as exc:
                 logger.debug("Tray icon unavailable: %s", exc)
@@ -713,17 +836,19 @@ class NovaCockpitApp:
     def run(self) -> None:
         import webview
 
+        title = "Nova PC v5.0 — Frameless Glass Cockpit"
         hud_file = _get_hud_index_path()
         self._window = webview.create_window(
-            title="Nova PC v4.0 — Quick-Answer Futuristic Cockpit",
+            title=title,
             url=hud_file.as_uri(),
             js_api=self,
-            width=1150,
-            height=750,
-            min_size=(880, 600),
-            background_color="#000000",
+            width=1220,
+            height=760,
+            min_size=(920, 620),
+            background_color="#02060d",
             on_top=self._pinned,
-            frameless=False,
+            frameless=True,
+            easy_drag=False,
         )
 
         def _on_closing():
@@ -737,19 +862,21 @@ class NovaCockpitApp:
         self.listener.start_wake_listener()
         self.focus_announcer.start()
         self.call_watcher.start()
+        self.reminder_watcher.start()
         if self.config.get("system", "global_hotkeys_enabled", default=True):
             self.hotkeys.start()
         self._start_tray_icon()
         threading.Thread(target=self._telemetry_loop, name="TelemetryPush", daemon=True).start()
 
-        if self.config.get("voice", "greet_on_startup", default=True):
-            def _greet():
-                time.sleep(1.0)
+        def _post_start():
+            time.sleep(0.9)
+            op = float(self.config.get("app", "glass_opacity", default=0.94))
+            _apply_win32_glass_opacity(title, op)
+            if self.config.get("voice", "greet_on_startup", default=True):
                 if self.config.get("voice", "speak_system_brief_on_wake", default=False):
                     self.speaker.speak_greeting(with_brief=self.monitor.format_hindi_brief())
                 else:
                     self.speaker.speak_greeting()
 
-            threading.Thread(target=_greet, daemon=True).start()
-
+        threading.Thread(target=_post_start, daemon=True).start()
         webview.start(gui="edgechromium" if platform.system() == "Windows" else None, debug=False)

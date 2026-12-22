@@ -178,6 +178,90 @@ class AIRouter:
             raise RuntimeError("Empty streamed response from AI backend.")
         return full
 
+
+    def _call_anthropic(
+        self,
+        url: str,
+        api_key: str,
+        model: str,
+        messages: List[Dict[str, Any]],
+        max_tokens: Optional[int] = None,
+        stream: bool = False,
+        on_first_token: Optional[Callable[[], None]] = None,
+        on_token: Optional[Callable[[str, str, int, float], None]] = None,
+    ) -> str:
+        sys_parts: List[str] = []
+        anth_msgs: List[Dict[str, Any]] = []
+        for m in messages:
+            role = m.get("role", "user")
+            content = m.get("content", "")
+            if role == "system":
+                sys_parts.append(str(content))
+            elif role in ("user", "assistant"):
+                if isinstance(content, list):
+                    text_only = " ".join(c.get("text", "") for c in content if isinstance(c, dict) and c.get("type") == "text")
+                    anth_msgs.append({"role": role, "content": text_only})
+                else:
+                    anth_msgs.append({"role": role, "content": str(content)})
+
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
+        }
+        payload: Dict[str, Any] = {
+            "model": model,
+            "max_tokens": max_tokens or int(self.config.get("ai", "max_tokens", default=1024)),
+            "messages": anth_msgs or [{"role": "user", "content": "Hello"}],
+            "stream": bool(stream),
+        }
+        if sys_parts:
+            payload["system"] = "\n".join(sys_parts)
+
+        if not stream:
+            resp = requests.post(url, headers=headers, json=payload, timeout=60)
+            if resp.status_code >= 400:
+                raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:260]}")
+            data = resp.json()
+            blocks = data.get("content") or []
+            text = "".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text").strip()
+            if text:
+                return text
+            raise RuntimeError(f"Unexpected Anthropic response: {str(data)[:220]}")
+
+        chunks: List[str] = []
+        token_count = 0
+        gen_start = 0.0
+        with requests.post(url, headers=headers, json=payload, timeout=60, stream=True) as resp:
+            if resp.status_code >= 400:
+                raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:260]}")
+            for raw_line in resp.iter_lines(decode_unicode=True):
+                if not raw_line or not raw_line.startswith("data:"):
+                    continue
+                line = raw_line[5:].strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except Exception:
+                    continue
+                if obj.get("type") == "content_block_delta":
+                    piece = (obj.get("delta") or {}).get("text")
+                    if isinstance(piece, str) and piece:
+                        if token_count == 0:
+                            gen_start = time.time()
+                            if on_first_token:
+                                on_first_token()
+                        token_count += 1
+                        chunks.append(piece)
+                        tps = token_count / max(0.05, time.time() - gen_start)
+                        if on_token:
+                            on_token(piece, "".join(chunks), token_count, tps)
+        full = "".join(chunks).strip()
+        if not full:
+            raise RuntimeError("Empty streamed response from Anthropic.")
+        return full
+
     def call_provider(
         self,
         provider_name: str,
@@ -249,18 +333,30 @@ class AIRouter:
             if on_phase:
                 on_phase("Phase 3/4: Streaming Answer", f"Receiving live tokens from {provider_name.capitalize()}...", 74, 2)
 
-        reply = self._call_openai_compat(
-            url=url,
-            api_key=api_key,
-            model=model,
-            messages=messages,
-            extra_headers=extra_headers,
-            timeout=60,
-            max_tokens=max_tokens,
-            stream=stream,
-            on_first_token=_first_cloud,
-            on_token=on_token,
-        )
+        if provider_name == "anthropic":
+            reply = self._call_anthropic(
+                url=url,
+                api_key=api_key,
+                model=model,
+                messages=messages,
+                max_tokens=max_tokens,
+                stream=stream,
+                on_first_token=_first_cloud,
+                on_token=on_token,
+            )
+        else:
+            reply = self._call_openai_compat(
+                url=url,
+                api_key=api_key,
+                model=model,
+                messages=messages,
+                extra_headers=extra_headers,
+                timeout=60,
+                max_tokens=max_tokens,
+                stream=stream,
+                on_first_token=_first_cloud,
+                on_token=on_token,
+            )
         return reply, f"{provider_name.capitalize()} ({model})"
 
     def chat(
@@ -280,7 +376,7 @@ class AIRouter:
         active_cloud = self.config.get("ai", "active_cloud_provider", default="gemini")
         fallback_order = list(
             self.config.get(
-                "ai", "fallback_order", default=["local", "gemini", "groq", "openrouter", "grok", "cloudflare"]
+                "ai", "fallback_order", default=["local", "gemini", "groq", "openai", "anthropic", "openrouter", "grok", "cloudflare"]
             )
         )
         stream_enabled = bool(self.config.get("ai", "stream_responses", default=True)) and (on_token is not None)
@@ -375,6 +471,11 @@ class AIRouter:
         try:
             env = os.environ.copy()
             env["OLLAMA_HOST"] = "127.0.0.1:11434"
+            if self.config.get("ai", "local", "flash_attention", default=True):
+                env["OLLAMA_FLASH_ATTENTION"] = "1"
+            kv_type = str(self.config.get("ai", "local", "kv_cache_type", default="q8_0") or "").strip()
+            if kv_type:
+                env["OLLAMA_KV_CACHE_TYPE"] = kv_type
             if self.config.get("ai", "local", "portable_models_dir", default=True):
                 OLLAMA_MODELS_DIR.mkdir(parents=True, exist_ok=True)
                 env["OLLAMA_MODELS"] = str(OLLAMA_MODELS_DIR)

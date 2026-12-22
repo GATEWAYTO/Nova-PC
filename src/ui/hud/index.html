@@ -3,106 +3,94 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nova PC v4.0 — Quick-Answer Futuristic Cockpit</title>
+  <title>Nova PC v5.0 — Frameless Glass Cockpit</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="cyber-grid"></div>
-  <div class="app-shell">
-    <!-- Top Header -->
-    <header class="hud-header">
-      <div class="brand">
-        <div class="brand-dot" id="brandDot"></div>
+  <div class="cockpit-shell">
+    <!-- Top Bar (Draggable Frameless Window Region) -->
+    <header class="topbar pywebview-drag-region">
+      <div class="brand-cluster">
+        <span class="brand-dot"></span>
         <div>
-          <h1>NOVA PC v4.0</h1>
-          <div class="brand-sub" id="backendSub">Local-First Spatial Cockpit | Windows 10 & 11</div>
+          <div class="brand-title">NOVA PC v5.0</div>
+          <div class="brand-sub" id="backendSub">Local-First Glass Cockpit • GTX 1650 Ready</div>
         </div>
       </div>
-      <div class="header-actions">
-        <button class="btn btn-active" id="quickBtn" onclick="toggleQuickMode()" title="Fast Concise Answers">QUICK Q&amp;A: ON</button>
-        <button class="btn btn-active" id="pinBtn" onclick="togglePin()" title="Toggle Always-on-Top">PINNED</button>
-        <button class="btn btn-success" onclick="runOptimize()">Optimize</button>
-        <button class="btn btn-warn" onclick="openModal('helpModal')">Help ?</button>
-        <button class="btn" onclick="openSetupModal()">Setup</button>
-        <button class="btn" onclick="openSettingsModal()">Settings</button>
-        <button class="btn" onclick="hideToTray()" title="Hide to System Tray (24/7 Active)">Hide</button>
-        <button class="btn btn-danger" onclick="confirmStopNova()">STOP NOVA PC</button>
+
+      <div class="clock-pill">
+        <div class="clock-time" id="clockTime">12:00 PM</div>
+        <div class="clock-date" id="clockDate">Loading Date...</div>
+      </div>
+
+      <div class="win-controls">
+        <button class="btn btn-active" id="quickBtn" onclick="toggleQuickMode()" title="Fast Concise Q&A">QUICK Q&amp;A: ON</button>
+        <button class="btn btn-active" id="pinBtn" onclick="togglePin()" title="Always on Top">PIN</button>
+        <button class="btn" onclick="hideToTray()" title="Hide to Tray (Ctrl+Alt+H)">—</button>
       </div>
     </header>
 
-    <!-- Main Cockpit Grid -->
-    <main class="hud-main">
-      <!-- Left Neural Orb + Radial Gauges + Blind Voice Bar -->
-      <aside class="left-rail">
-        <div class="orb-wrap">
-          <canvas id="novaOrb" width="340" height="340"></canvas>
-          <div class="state-pill" id="statePill">24/7 ONLINE</div>
-        </div>
-
-        <div class="gauges-grid">
-          <div class="gauge-card">
-            <svg class="gauge-svg" viewBox="0 0 64 64">
-              <circle class="gauge-bg" cx="32" cy="32" r="26"></circle>
-              <circle class="gauge-fg" id="gCpu" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"></circle>
-            </svg>
-            <div class="gauge-val" id="vCpu">0%</div>
-            <div class="gauge-lbl">CPU</div>
+    <!-- Main 3-Column ITACHI-Style Glass Cockpit -->
+    <main class="cockpit-grid">
+      <!-- LEFT COLUMN: Telemetry, Live Activity Graph, Blind & Call Controls -->
+      <section class="side-col">
+        <div class="hud-card">
+          <div class="card-hdr"><span>System Status</span><span class="card-tag" id="tempTag">TEMP N/A</span></div>
+          <div class="metric-row">
+            <div class="metric-lbl"><span>CPU Load</span><span class="metric-val" id="cpuVal">0%</span></div>
+            <div class="bar-bg"><div class="bar-fg" id="cpuBar" style="width:8%"></div></div>
           </div>
-          <div class="gauge-card">
-            <svg class="gauge-svg" viewBox="0 0 64 64">
-              <circle class="gauge-bg" cx="32" cy="32" r="26"></circle>
-              <circle class="gauge-fg" id="gRam" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"></circle>
-            </svg>
-            <div class="gauge-val" id="vRam">0%</div>
-            <div class="gauge-lbl">RAM</div>
+          <div class="metric-row">
+            <div class="metric-lbl"><span>RAM Usage</span><span class="metric-val" id="ramVal">0%</span></div>
+            <div class="bar-bg"><div class="bar-fg bar-amber" id="ramBar" style="width:20%"></div></div>
           </div>
-          <div class="gauge-card">
-            <svg class="gauge-svg" viewBox="0 0 64 64">
-              <circle class="gauge-bg" cx="32" cy="32" r="26"></circle>
-              <circle class="gauge-fg" id="gDisk" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"></circle>
-            </svg>
-            <div class="gauge-val" id="vDisk">0%</div>
-            <div class="gauge-lbl">DISK</div>
+          <div class="metric-row">
+            <div class="metric-lbl"><span>Battery / Power</span><span class="metric-val" id="battVal">AC</span></div>
+            <div class="bar-bg"><div class="bar-fg bar-green" id="battBar" style="width:100%"></div></div>
+          </div>
+          <div class="metric-lbl" style="margin-top:2px;font-size:10px;color:var(--muted);">
+            <span id="netVal">NET ↓0.0 ↑0.0 Mbps</span>
+            <span id="ramFreeVal">Free RAM: --</span>
           </div>
         </div>
 
-        <div class="net-card">
-          <div class="net-row"><span>Wi-Fi Speed</span><span class="net-val" id="vNet">↓0 ↑0 Mbps</span></div>
-          <div class="net-row"><span>RAM Free</span><span class="net-val" id="vRamFree">-- GB</span></div>
-          <div class="net-row"><span>Battery / Power</span><span class="net-val" id="vBatt">--</span></div>
-          <div class="net-row"><span>Temp Sensor</span><span class="net-val" id="vTemp">--</span></div>
+        <div class="hud-card">
+          <div class="card-hdr"><span>Neural Activity</span><span class="card-tag">LIVE</span></div>
+          <div class="spectrum-box" id="spectrumBox"></div>
         </div>
 
-        <div class="a11y-box" aria-label="Blind Accessibility Quick Controls">
-          <div class="a11y-title">BLIND / HANDS-FREE CONTROLS</div>
+        <div class="hud-card" style="flex:1;">
+          <div class="card-hdr"><span>Blind &amp; Voice Control</span><span class="card-tag">10 HOTKEYS</span></div>
           <div class="a11y-grid">
             <button class="a11y-btn" onclick="quickSlash('/read')" title="Ctrl+Alt+R">Read Screen</button>
             <button class="a11y-btn" onclick="quickSlash('/buttons')" title="Ctrl+Alt+L">List Buttons</button>
-            <button class="a11y-btn" onclick="quickSlash('/windows')">Open Apps</button>
-            <button class="a11y-btn" onclick="quickSlash('/time')">Time & Batt</button>
-            <button class="a11y-btn" onclick="quickSlash('/vol down')">Vol -</button>
-            <button class="a11y-btn" onclick="quickSlash('/vol up')">Vol +</button>
             <button class="a11y-btn" onclick="toggleDictation()" title="Ctrl+Alt+D">Live Dictate</button>
-            <button class="a11y-btn" onclick="quickSlash('/answer')">Answer Call</button>
+            <button class="a11y-btn" onclick="quickSlash('/answer')" title="Ctrl+Alt+Y">Answer Call</button>
+            <button class="a11y-btn" onclick="quickSlash('/media play_pause')">Play / Pause</button>
+            <button class="a11y-btn" onclick="quickSlash('/media next')">Next Track</button>
+            <button class="a11y-btn" onclick="quickSlash('/vol up')">Vol +</button>
+            <button class="a11y-btn" onclick="quickSlash('/vol down')">Vol -</button>
           </div>
         </div>
-      </aside>
+      </section>
 
-      <!-- Right Chat Feed + Banners + Input Dock -->
-      <section class="right-pane">
+      <!-- CENTER COLUMN: Targeting-Reticle Orb, Banners, Thinking ETA & Live Chat -->
+      <section class="center-col">
+        <div class="orb-stage">
+          <div class="reticle-frame">
+            <span class="reticle-corner rc-tl"></span>
+            <span class="reticle-corner rc-tr"></span>
+            <span class="reticle-corner rc-bl"></span>
+            <span class="reticle-corner rc-br"></span>
+            <canvas id="orbCanvas" width="380" height="380" onclick="startVoice()" title="Click to Speak (Ctrl+Alt+V)"></canvas>
+          </div>
+          <div class="orb-state-pill" id="orbState">24/7 ONLINE</div>
+        </div>
+
         <div class="banner banner-pause" id="pauseBanner">
-          <span><strong>EMERGENCY STOP ACTIVE</strong> — Voice & automation paused. Type <code>resume</code> to unlock.</span>
+          <span>EMERGENCY STOP ACTIVE — Type "resume" to unlock Nova PC.</span>
         </div>
 
-        <div class="banner banner-perm" id="permBanner">
-          <span id="permText">Permission requested...</span>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-success" onclick="resolveApproval(true)">Approve (Ctrl+Alt+Y)</button>
-            <button class="btn btn-danger" onclick="resolveApproval(false)">Deny (Ctrl+Alt+N)</button>
-          </div>
-        </div>
-
-        
         <div class="banner banner-call" id="callBanner">
           <span id="callText">Incoming call detected...</span>
           <div style="display:flex;gap:6px;">
@@ -116,242 +104,241 @@
           <button class="btn btn-danger" onclick="toggleDictation()">Stop (Ctrl+Alt+D)</button>
         </div>
 
-        <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
+        <div class="banner banner-perm" id="permBanner">
+          <span id="permText">Approve guarded PC action?</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-success" onclick="resolveApproval(true)">Allow (Ctrl+Alt+Y)</button>
+            <button class="btn btn-danger" onclick="resolveApproval(false)">Deny (Ctrl+Alt+N)</button>
+          </div>
+        </div>
+
         <div class="thinking-card" id="thinkingCard" aria-live="polite">
           <div class="think-top">
             <div class="think-phase"><span class="think-spinner"></span><span id="thinkPhase">Phase 1/4: Analyzing...</span></div>
-            <div class="think-metrics" id="thinkMetrics">Elapsed 00:00 | ETA ~8s</div>
+            <div class="think-metrics" id="thinkMetrics">Elapsed 00:00 | Est. ~8s</div>
           </div>
           <div class="think-bar-bg"><div class="think-bar-fg" id="thinkBar"></div></div>
-          <div class="think-detail" id="thinkDetail">Preparing request...</div>
+          <div class="think-detail" id="thinkDetail">Preparing fast local context...</div>
         </div>
 
-        <div class="input-dock">
-          <button class="btn btn-cyan" id="micBtn" onclick="startVoice()" title="Push-to-Talk (Ctrl+Alt+V)">MIC</button>
-          <button class="btn" onclick="stopSpeaking()" title="Mute Speech (Ctrl+Alt+X)">MUTE</button>
-          <input id="chatInput" type="text" placeholder="Ask Nova PC in Hindi, Hinglish, or English... (Ctrl+Alt+V Voice | Ctrl+Alt+R Read Screen | Ctrl+Alt+L List Buttons)" onkeydown="if(event.key==='Enter') sendChat();" />
-          <button class="btn btn-cyan" onclick="sendChat()">SEND</button>
+        <div class="chat-panel">
+          <div class="chat-feed" id="chatFeed" aria-live="polite"></div>
+          <div class="composer">
+            <input id="chatInput" type="text" placeholder="Ask anything, /diagram CPU, /addtask Study | 18:00, /remember ..., /find file..." onkeydown="if(event.key==='Enter') sendInput();" />
+            <button class="btn btn-active" onclick="startVoice()" title="Voice (Ctrl+Alt+V)">🎙</button>
+            <button class="btn" onclick="openVisualPrompt()" title="Explain with Picture / Diagram">🖼</button>
+            <button class="btn btn-active" onclick="sendInput()">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Day Planner & Storage / Long-Term Memory -->
+      <section class="side-col">
+        <div class="hud-card planner-card">
+          <div class="card-hdr"><span>Day Planner</span><span class="card-tag" id="taskCountTag">0 TASKS</span></div>
+          <div class="planner-list" id="plannerList"></div>
+          <div class="planner-add">
+            <input id="taskTitleIn" type="text" placeholder="New task..." onkeydown="if(event.key==='Enter') addPlannerTaskUI();" />
+            <input id="taskTimeIn" type="text" placeholder="18:00" style="max-width:58px;" onkeydown="if(event.key==='Enter') addPlannerTaskUI();" />
+            <button class="btn btn-active" onclick="addPlannerTaskUI()">+</button>
+          </div>
+        </div>
+
+        <div class="hud-card">
+          <div class="card-hdr"><span>Storage Drives</span><span class="card-tag" id="diskTag">LIVE</span></div>
+          <div class="storage-bars" id="storageBars"></div>
+        </div>
+
+        <div class="hud-card">
+          <div class="card-hdr"><span>Memory Vault</span><span class="card-tag" id="memCountTag">0 FACTS</span></div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.35;">
+            Say <b>"remember that..."</b> or <code>/remember</code> to save permanent facts across sessions.
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-active" style="flex:1;" onclick="openMemoryModal()">Open Memory Vault</button>
+            <button class="btn" onclick="openVisualModal()">Visual Board</button>
+          </div>
         </div>
       </section>
     </main>
+
+    <!-- Bottom Floating Icon Dock -->
+    <footer class="dock-wrap">
+      <div class="icon-dock">
+        <button class="dock-btn" onclick="startVoice()" title="Voice Command (Ctrl+Alt+V)">🎙</button>
+        <button class="dock-btn" onclick="window.novaFocusInput()" title="Quick Type (Ctrl+Alt+Space)">⌨</button>
+        <button class="dock-btn" onclick="openVisualModal()" title="Visual Diagram Board">🖼</button>
+        <button class="dock-btn" onclick="openMemoryModal()" title="Permanent Memory Vault">🧠</button>
+        <button class="dock-btn" onclick="toggleDictation()" title="Live Dictation (Ctrl+Alt+D)">✍</button>
+        <button class="dock-btn" onclick="quickSlash('/read')" title="Read Screen Aloud (Ctrl+Alt+R)">👁</button>
+        <button class="dock-btn" onclick="optimizePC()" title="Optimize RAM & Temp">⚡</button>
+        <button class="dock-btn" onclick="openSettingsModal()" title="Settings Studio (7 Cloud + Local AI)">⚙</button>
+        <button class="dock-btn" onclick="openSetupModal()" title="Zero-Click Local AI Setup & PDF Manual">🚀</button>
+        <button class="dock-btn" onclick="openHelpModal()" title="Hotkeys & Commands Guide">?</button>
+        <button class="dock-btn danger" onclick="stopNovaPC()" title="Stop Nova PC Completely">⏻</button>
+      </div>
+    </footer>
   </div>
 
-  <!-- MODAL 1: ZERO-CLICK SETUP WIZARD -->
+  <!-- MODAL: Visual Explanation Board (Explain with Pictures & Diagrams) -->
+  <div class="modal-backdrop" id="visualModal">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h2 id="visualTitle">VISUAL EXPLANATION BOARD</h2>
+        <button class="btn" onclick="closeModal('visualModal')">Close</button>
+      </div>
+      <div class="visual-canvas-box" id="visualCanvasBox">
+        <div style="color:var(--muted);text-align:center;font-size:12px;">
+          Ask Nova PC: <b>"Explain how a CPU works with a picture"</b> or type <code>/diagram Photosynthesis</code>.<br/>
+          Clean offline SVG diagrams &amp; flowcharts appear right here!
+        </div>
+      </div>
+      <div class="composer">
+        <input id="diagramTopicIn" type="text" placeholder="Enter any topic to draw a visual diagram (e.g., Solar System, Neural Network, Transformer)..." onkeydown="if(event.key==='Enter') requestDiagramUI();" />
+        <button class="btn btn-active" onclick="requestDiagramUI()">Generate Diagram</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Permanent Long-Term Memory Vault -->
+  <div class="modal-backdrop" id="memoryModal">
+    <div class="modal">
+      <div class="modal-hdr">
+        <h2>PERMANENT MEMORY VAULT</h2>
+        <button class="btn" onclick="closeModal('memoryModal')">Close</button>
+      </div>
+      <div class="composer">
+        <input id="memInput" type="text" placeholder="Add a permanent fact (e.g., I have a GTX 1650 laptop with 16GB RAM)..." onkeydown="if(event.key==='Enter') addMemoryUI();" />
+        <button class="btn btn-active" onclick="addMemoryUI()">Remember</button>
+      </div>
+      <div id="memoryList" style="display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Zero-Click Local AI Setup & Offline PDF -->
   <div class="modal-backdrop" id="setupModal">
     <div class="modal">
-      <div class="modal-head">
-        <h2>ZERO-CLICK LOCAL-FIRST SETUP & SELF-TEST</h2>
+      <div class="modal-hdr">
+        <h2>ZERO-CLICK LOCAL AI SETUP &amp; OFFLINE MANUAL</h2>
         <button class="btn" onclick="closeModal('setupModal')">Close</button>
       </div>
-      <div class="modal-body">
-        <div class="form-card">
-          <h3>1. Your PC Hardware & Recommended Local AI</h3>
-          <div class="code-box" id="hwSummary">Scanning PC hardware...</div>
-        </div>
-        <div class="form-card" style="border-color:var(--cyan);">
-          <h3>2. One-Click Native Local AI Install & Self-Test (127.0.0.1:11434)</h3>
-          <p style="color:var(--muted);margin-bottom:8px;">Pick a model (e.g. <strong>qwen3.5:4b</strong>) and click One-Click Setup. Nova PC installs/starts Ollama natively inside its own folder, downloads the model into <code>models/ollama/</code>, and runs a live self-test.</p>
-          <div class="row">
-            <label>Local Model:</label>
-            <select id="wizModel"></select>
-            <button class="btn btn-cyan" id="wizAutoBtn" onclick="runZeroClickSetup()">ONE-CLICK AUTO-SETUP & SELF-TEST</button>
-          </div>
-          <div class="status-line" id="wizStatus">Ready to set up isolated local AI...</div>
-        </div>
-        <div class="form-card">
-          <h3>3. Test Native Hindi Voice & Offline PDF Guide</h3>
-          <div class="row">
-            <button class="btn btn-cyan" onclick="testHindiGreeting()">Test Voice ('नमस्ते मालिक')</button>
-            <button class="btn" onclick="openPdfGuide()">Open Offline PDF Manual</button>
-          </div>
-        </div>
+      <div class="code-box" id="pcSpecsBox">Detecting PC hardware &amp; GPU...</div>
+      <div class="field">
+        <label>Select Local Ollama Model (GTX 1650 4GB VRAM Recommended: qwen3.5:2b or qwen3:4b)</label>
+        <select id="wizModelSelect"></select>
       </div>
-      <div class="modal-foot">
-        <button class="btn btn-cyan" onclick="closeModal('setupModal')">Done</button>
+      <div class="code-box" id="wizStatus">Ready to auto-setup isolated Ollama server &amp; verify live AI reply.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-active" onclick="runZeroClickSetup()">One-Click Auto-Setup Local AI</button>
+        <button class="btn" onclick="openPdfGuide()">Open Offline PDF Manual</button>
+        <button class="btn" onclick="testGreeting()">Test Hindi Greeting</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL 2: PROFESSIONAL SETTINGS STUDIO -->
+  <!-- MODAL: Settings Studio (Local + All 7 Cloud AI Providers) -->
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal">
-      <div class="modal-head">
-        <h2>NOVA PC v4.0 — SETTINGS STUDIO</h2>
+      <div class="modal-hdr">
+        <h2>NOVA PC v5.0 — SETTINGS STUDIO</h2>
         <button class="btn" onclick="closeModal('settingsModal')">Close</button>
       </div>
-      <div class="modal-body">
-        <div class="tabs">
-          <button class="tab-btn active" onclick="switchTab('settingsModal', 'stAi', this)">AI & Local Models</button>
-          <button class="tab-btn" onclick="switchTab('settingsModal', 'stVoice', this)">Voice & Blind Mode</button>
-          <button class="tab-btn" onclick="switchTab('settingsModal', 'stSys', this)">PC Control & 24/7</button>
+
+      <div class="grid-2">
+        <div class="field">
+          <label>AI Backend Priority Mode</label>
+          <select id="sBackendMode">
+            <option value="local_first">Local-First (Ollama -> Cloud Fallback)</option>
+            <option value="local_server">Local Server Only (100% Offline)</option>
+            <option value="cloud_api">Cloud API Only</option>
+            <option value="auto_fallback">Cloud-First -> Local Fallback</option>
+          </select>
         </div>
-
-        <div class="tab-pane active" id="stAi">
-          <div class="form-card">
-            <h3>Backend Priority Mode</h3>
-            <div class="row">
-              <label>Routing Mode:</label>
-              <select id="sBackendMode">
-                <option value="local_first">local_first (Local Priority -> Cloud Fallback)</option>
-                <option value="local_server">local_server (100% Offline Local Only)</option>
-                <option value="auto_fallback">auto_fallback (Cloud -> Local)</option>
-                <option value="cloud_api">cloud_api (Cloud Only)</option>
-              </select>
-            </div>
-            <div class="row">
-              <label>Local Server URL:</label>
-              <input type="text" id="sLocalUrl" />
-            </div>
-            <div class="row">
-              <label>Active Local Model:</label>
-              <select id="sLocalModel"></select>
-              <button class="btn btn-cyan" onclick="pullModelFromSettings()">Pull Model</button>
-              <button class="btn" onclick="testProvider('local')">Test Local</button>
-            </div>
-            <div class="row">
-              <label>Local Timeout (sec):</label>
-              <input type="number" id="sLocalTimeout" min="30" max="600" />
-              <label class="chk"><input type="checkbox" id="sDisableThink" /> Disable Qwen Thinking Overhead (Faster CPU)</label>
-              <label class="chk"><input type="checkbox" id="sQuickMode" /> Quick-Answer Mode (Fast Concise Q&amp;A + Live Streaming)</label>
-            </div>
-            <div class="status-line" id="sAiStatus"></div>
-          </div>
-
-          <div class="form-card">
-            <h3>Optional Cloud API Keys (Backup / Cloud Mode)</h3>
-            <div class="row"><label>Gemini Key:</label><input type="password" id="kGemini" placeholder="Google Gemini API Key" /><button class="btn" onclick="testProvider('gemini')">Test</button></div>
-            <div class="row"><label>Groq Key:</label><input type="password" id="kGroq" placeholder="Groq API Key" /><button class="btn" onclick="testProvider('groq')">Test</button></div>
-            <div class="row"><label>OpenRouter Key:</label><input type="password" id="kOpenRouter" placeholder="OpenRouter API Key" /><button class="btn" onclick="testProvider('openrouter')">Test</button></div>
-            <div class="row"><label>xAI Grok Key:</label><input type="password" id="kGrok" placeholder="xAI Grok API Key" /><button class="btn" onclick="testProvider('grok')">Test</button></div>
-            <div class="row"><label>Cloudflare Key:</label><input type="password" id="kCf" placeholder="Cloudflare API Token" /><input type="text" id="kCfAcct" placeholder="Account ID" /></div>
-          </div>
+        <div class="field">
+          <label>Local Ollama Model</label>
+          <select id="sLocalModel"></select>
         </div>
-
-        <div class="tab-pane" id="stVoice">
-          <div class="form-card">
-            <h3>Neural Voice Studio (Zero MP3 Files Saved to Disk)</h3>
-            <label class="chk"><input type="checkbox" id="sTtsEnabled" /> Enable Spoken Replies (RAM Stream + Offline SAPI5)</label>
-            <div class="row">
-              <label>Voice Mode:</label>
-              <select id="sVoiceMode">
-                <option value="multi_voice">multi_voice (Auto Hindi / Hinglish / English)</option>
-                <option value="hindi_native">hindi_native (Devanagari Hindi)</option>
-                <option value="hinglish">hinglish (Indian Hinglish)</option>
-                <option value="english_in">english_in (Indian English)</option>
-              </select>
-            </div>
-            <div class="row">
-              <label>Hindi Voice:</label>
-              <select id="sHindiVoice">
-                <option value="hi-IN-MadhurNeural">hi-IN-MadhurNeural (Male - Natural)</option>
-                <option value="hi-IN-SwaraNeural">hi-IN-SwaraNeural (Female - Natural)</option>
-              </select>
-            </div>
-            <div class="row">
-              <label>English Voice:</label>
-              <select id="sEngVoice">
-                <option value="en-IN-PrabhatNeural">en-IN-PrabhatNeural (Male)</option>
-                <option value="en-IN-NeerjaNeural">en-IN-NeerjaNeural (Female)</option>
-              </select>
-            </div>
-            <label class="chk"><input type="checkbox" id="sWakeWord" /> Enable Continuous Wake-Word Listening ('nova', 'namaste nova')</label>
-            <label class="chk"><input type="checkbox" id="sLidGreet" /> Laptop Hinge (Lid Open) & Screen Wake -> Say 'नमस्ते मालिक'</label>
-          </div>
-          <div class="form-card" style="border-color:var(--cyan);">
-            <h3>Blind / Hands-Free Accessibility Mode</h3>
-            <label class="chk"><input type="checkbox" id="sBlindMode" /> Enable Full Blind-Accessible Voice Controls</label>
-            <label class="chk"><input type="checkbox" id="sEarcons" /> Play Audio Earcons (Chimes for Listening / Success / Error)</label>
-            <label class="chk"><input type="checkbox" id="sAnnounceWin" /> Auto-Announce Window Title whenever active app changes</label>
-            <label class="chk"><input type="checkbox" id="sCallWatch" /> Incoming Call Watcher (Announce Phone Link / WhatsApp / Teams calls)</label>
-            <label class="chk"><input type="checkbox" id="sThinkPulse" /> Soft Audio Pulse while AI is thinking (&gt;10s, for Blind Mode)</label>
-          </div>
+        <div class="field">
+          <label>Local Server URL</label>
+          <input id="sLocalUrl" type="text" />
         </div>
-
-        <div class="tab-pane" id="stSys">
-          <div class="form-card">
-            <h3>24/7 Persistence & Safety</h3>
-            <label class="chk"><input type="checkbox" id="sAutoStart" /> Auto-Start Nova PC when Windows 10/11 boots</label>
-            <label class="chk"><input type="checkbox" id="sWatchdog" /> Run 24/7 Watchdog Guard (Only STOP NOVA PC shuts down)</label>
-            <label class="chk"><input type="checkbox" id="sAutoOpt" /> Auto-Optimize PC at Startup (Temp Cleanup + RAM Trim)</label>
-            <label class="chk"><input type="checkbox" id="sRequireY" /> Require Ctrl+Alt+Y Approval before Terminal / Write / Download / GUI clicks</label>
-          </div>
-          <div class="form-card">
-            <h3>Owner PC Control Permissions</h3>
-            <label class="chk"><input type="checkbox" id="pTerm" /> Terminal / Shell Access (CMD / PowerShell)</label>
-            <label class="chk"><input type="checkbox" id="pFiles" /> Apps, Files & Office Docs (.docx, .xlsx, .pdf)</label>
-            <label class="chk"><input type="checkbox" id="pWeb" /> Web Browser & YouTube Playback</label>
-            <label class="chk"><input type="checkbox" id="pDl" /> Download Files into NovaPC/downloads/</label>
-            <label class="chk"><input type="checkbox" id="pScreen" /> Screen Narration & Offline OCR</label>
-            <label class="chk"><input type="checkbox" id="pGui" /> Mouse & Keyboard GUI Automation (PyAutoGUI)</label>
-          </div>
+        <div class="field">
+          <label>Local Read Timeout (Seconds)</label>
+          <input id="sLocalTimeout" type="number" min="30" max="600" />
         </div>
       </div>
-      <div class="modal-foot">
-        <button class="btn" onclick="closeModal('settingsModal')">Cancel</button>
-        <button class="btn btn-cyan" onclick="saveSettings()">Save & Apply</button>
+
+      <div style="display:flex;flex-wrap:wrap;gap:12px;">
+        <label class="chk"><input type="checkbox" id="sDisableThink" /> Disable Qwen Thinking Overhead (Faster)</label>
+        <label class="chk"><input type="checkbox" id="sQuickMode" /> Quick-Answer Streaming Mode</label>
+        <label class="chk"><input type="checkbox" id="sFlashAttn" /> GTX 1650 4GB VRAM Optimization (Flash Attention + q8_0 KV Cache)</label>
+      </div>
+
+      <div class="card-hdr" style="margin-top:4px;"><span>All 7 Cloud AI Providers (Optional Backup / Fast Cloud)</span></div>
+      <div class="grid-2">
+        <div class="field"><label>Google Gemini API Key</label><input id="kGemini" type="password" placeholder="AIza..." /></div>
+        <div class="field"><label>Groq API Key (Ultra-Fast)</label><input id="kGroq" type="password" placeholder="gsk_..." /></div>
+        <div class="field"><label>OpenAI (ChatGPT) API Key</label><input id="kOpenAI" type="password" placeholder="sk-..." /></div>
+        <div class="field"><label>Anthropic (Claude) API Key</label><input id="kAnthropic" type="password" placeholder="sk-ant-..." /></div>
+        <div class="field"><label>OpenRouter API Key</label><input id="kOpenRouter" type="password" placeholder="sk-or-..." /></div>
+        <div class="field"><label>xAI Grok API Key</label><input id="kGrok" type="password" placeholder="xai-..." /></div>
+        <div class="field"><label>Cloudflare AI Token</label><input id="kCloudflare" type="password" /></div>
+        <div class="field"><label>Cloudflare Account ID</label><input id="kCloudflareAcct" type="text" /></div>
+      </div>
+
+      <div class="card-hdr" style="margin-top:4px;"><span>Voice, Blind Mode, Call Watcher &amp; 24/7 Control</span></div>
+      <div class="grid-2">
+        <label class="chk"><input type="checkbox" id="sTts" /> Spoken Voice Replies (RAM-Streamed TTS)</label>
+        <label class="chk"><input type="checkbox" id="sWake" /> Hands-Free Wake Word ("Nova")</label>
+        <label class="chk"><input type="checkbox" id="sLidGreet" /> Greet "नमस्ते मालिक" on Lid Open / Wake</label>
+        <label class="chk"><input type="checkbox" id="sBlindMode" /> Blind Accessibility Engine + Earcons</label>
+        <label class="chk"><input type="checkbox" id="sAnnounceWin" /> Auto-Announce Window Title Changes</label>
+        <label class="chk"><input type="checkbox" id="sCallWatch" /> Incoming Call Watcher (Phone Link/WhatsApp/Teams)</label>
+        <label class="chk"><input type="checkbox" id="sThinkPulse" /> Soft Audio Pulse While Thinking (&gt;12s)</label>
+        <label class="chk"><input type="checkbox" id="sAutoStart" /> Auto-Start on Windows Boot (Normal PC Mode)</label>
+        <label class="chk"><input type="checkbox" id="sGuard" /> Ask Approval (Ctrl+Alt+Y/N) for Guarded Actions</label>
+        <label class="chk"><input type="checkbox" id="sGuiPerm" /> Enable Hands-Free Keyboard/Mouse GUI Automation</label>
+      </div>
+
+      <div class="code-box" id="aiTestStatus">Status: Ready</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn" onclick="testProvider('local')">Test Local AI</button>
+        <button class="btn" onclick="pullSelectedModel()">Pull Selected Model</button>
+        <button class="btn btn-active" onclick="saveSettings()">Save &amp; Apply Settings</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL 3: HELP, HOTKEYS & DETAILED BACKEND GUIDE -->
+  <!-- MODAL: Hotkeys & Commands Help -->
   <div class="modal-backdrop" id="helpModal">
     <div class="modal">
-      <div class="modal-head">
-        <h2>HELP, GLOBAL HOTKEYS & BLIND VOICE COMMANDS</h2>
+      <div class="modal-hdr">
+        <h2>NOVA PC v5.0 — 10 GLOBAL HOTKEYS &amp; COMMANDS</h2>
         <button class="btn" onclick="closeModal('helpModal')">Close</button>
       </div>
-      <div class="modal-body">
-        <div class="tabs">
-          <button class="tab-btn active" onclick="switchTab('helpModal', 'hHotkeys', this)">10 Global Hotkeys</button>
-          <button class="tab-btn" onclick="switchTab('helpModal', 'hBlind', this)">Blind Voice Commands</button>
-          <button class="tab-btn" onclick="switchTab('helpModal', 'hBackend', this)">Local Backend CMD</button>
-        </div>
-        <div class="tab-pane active" id="hHotkeys">
-          <div class="code-box">Ctrl + Alt + V      | Push-to-Talk Voice (Hindi, Hinglish, English)
-Ctrl + Alt + Space  | Quick Type (open futuristic HUD & focus input)
-Ctrl + Alt + H      | Show / Hide Floating Cockpit HUD
-Ctrl + Alt + X      | Mute speech immediately & hide HUD
-Ctrl + Alt + Y      | Approve pending guarded PC action
-Ctrl + Alt + N      | Deny pending guarded PC action
-Ctrl + Alt + End    | EMERGENCY STOP (pauses all until you type 'resume')
-Ctrl + Alt + R      | [BLIND MODE] Read Active Window & Screen Text Aloud
-Ctrl + Alt + L      | [BLIND MODE] List Clickable Buttons & Links Aloud</div>
-        </div>
-        <div class="tab-pane" id="hBlind">
-          <div class="code-box">Speak naturally OR type these instant slash commands:
-  /read              -> Read all visible text on screen (UIA + Offline OCR)
-  /where             -> Announce active app & currently focused button/box
-  /buttons           -> List all clickable buttons/links by number (1, 2, 3...)
-  /click 3           -> Click item #3 (or /click Save) — ZERO mouse needed!
-  /windows           -> Read list of all open apps on your PC
-  /switch Chrome     -> Switch focus directly to Chrome (or any open app)
-  /vol 60            -> Set volume to 60% (or /vol up, /vol down, /vol mute)
-  /bright 70         -> Set laptop screen brightness to 70%
-  /clip              -> Read clipboard content aloud
-  /time              -> Announce current time, date & battery percentage
-  /youtube <song>    -> Play YouTube video directly
-  /dictate           -> Start/Stop continuous voice typing in any app
-  /answer /decline   -> Answer or decline Phone Link / WhatsApp / Teams calls
-  /hangup            -> End an active call
-  /status /optimize  -> Live PC sensors or optimize RAM/temp</div>
-        </div>
-        <div class="tab-pane" id="hBackend">
-          <div class="form-card">
-            <h3>Isolated Local Ollama Commands (127.0.0.1:11434)</h3>
-            <div class="code-box">taskkill /IM "ollama app.exe" /F &amp; taskkill /IM "ollama.exe" /F
-set OLLAMA_HOST=127.0.0.1:11434 &amp;&amp; ollama serve
-ollama pull qwen3.5:4b
-curl http://127.0.0.1:11434/api/tags</div>
-            <div class="row" style="margin-top:10px;">
-              <button class="btn btn-cyan" onclick="openPdfGuide()">Open Complete Offline PDF Manual</button>
-              <button class="btn" onclick="testProvider('local')">Test Local Server Now</button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="modal-foot">
-        <button class="btn btn-cyan" onclick="closeModal('helpModal')">Got It</button>
-      </div>
+      <div class="code-box">10 GLOBAL HOTKEYS (Work over any Windows 10/11 app):
+  Ctrl + Alt + V      | Push-to-Talk Voice (Hindi, Hinglish, English)
+  Ctrl + Alt + Space  | Pop open cockpit &amp; focus chat bar
+  Ctrl + Alt + H      | Show / Hide Frameless Glass Cockpit
+  Ctrl + Alt + X      | Mute speech, stop dictation &amp; hide HUD
+  Ctrl + Alt + Y      | Approve guarded action OR Answer Incoming Call
+  Ctrl + Alt + N      | Deny guarded action OR Decline Incoming Call
+  Ctrl + Alt + End    | Emergency Stop (locks until you type "resume")
+  Ctrl + Alt + R      | [Blind Mode] Read Active Window &amp; Screen Text Aloud
+  Ctrl + Alt + L      | [Blind Mode] List Clickable Buttons &amp; Links by Number
+  Ctrl + Alt + D      | [Hands-Free] Toggle Live Dictation (English &amp; Hindi)
+
+FAST SLASH COMMANDS:
+  /diagram &lt;topic&gt;    -&gt; Draw an offline SVG diagram on the Visual Board
+  /addtask Title|18:00-&gt; Add task &amp; voice reminder to Day Planner
+  /plan /done &lt;id&gt;    -&gt; View or complete Day Planner tasks
+  /remember &lt;fact&gt;    -&gt; Save permanent fact to Memory Vault
+  /memories /forget   -&gt; View or delete permanent memories
+  /find &lt;name&gt;        -&gt; Instant file search (Desktop/Documents/Downloads)
+  /media play|next    -&gt; Control music &amp; video playback
+  /dictate            -&gt; Toggle continuous voice typing in any app
+  /answer /decline    -&gt; Answer or reject Phone Link/WhatsApp/Teams calls
+  /read /buttons /click /vol /bright /status /optimize</div>
     </div>
   </div>
 

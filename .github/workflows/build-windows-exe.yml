@@ -1,4 +1,4 @@
-name: Build Nova PC v4.2 Installer & Portable (Windows 10 & 11)
+name: Build Nova PC v5.0 Installer & Portable (Windows 10 & 11)
 
 on:
   push:
@@ -56,13 +56,13 @@ jobs:
       - name: Upload NovaPC-Setup.exe Windows Installer Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: NovaPC-v4.2-DualMode-Setup-Installer
+          name: NovaPC-v5.0-DualMode-Setup-Installer
           path: dist/installer/NovaPC-Setup.exe
           retention-days: 30
 
       - name: Upload Windows 10/11 Portable Folder Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: NovaPC-v4.2-Win10-11-Portable
+          name: NovaPC-v5.0-Win10-11-Portable
           path: dist/NovaPC/
           retention-days: 30

@@ -17,6 +17,7 @@ import requests
 from src.config_manager import ConfigManager
 from src.paths import DOWNLOADS_DIR
 from src.system.accessibility import BlindControlEngine
+from src.system.planner_memory import PlannerMemoryManager
 from src.system.monitor import SystemMonitor
 from src.system.optimizer import run_startup_optimization
 
@@ -79,11 +80,13 @@ class PCToolExecutor:
         config: ConfigManager,
         monitor: SystemMonitor,
         accessibility: Optional[BlindControlEngine] = None,
+        planner_memory: Optional[PlannerMemoryManager] = None,
         screen_vision_callback: Optional[Callable[[bytes, str], str]] = None,
     ) -> None:
         self.config = config
         self.monitor = monitor
         self.accessibility = accessibility or BlindControlEngine()
+        self.planner_memory = planner_memory or PlannerMemoryManager()
         self.screen_vision_callback = screen_vision_callback
 
     def _allowed(self, perm_key: str) -> bool:
@@ -150,6 +153,23 @@ class PCToolExecutor:
             return "read_clipboard", self.execute("read_clipboard", {})
         if cmd == "/time":
             return "time_battery", self.execute("time_battery", {})
+        if cmd == "/media":
+            return "media_control", self.execute("media_control", {"action": arg or "play_pause"})
+        if cmd == "/find" and arg:
+            return "search_files", self.execute("search_files", {"query": arg})
+        if cmd == "/plan":
+            return "list_tasks", self.execute("list_tasks", {})
+        if cmd == "/addtask" and arg:
+            parts = [p.strip() for p in arg.split("|", 1)]
+            return "add_task", self.execute("add_task", {"title": parts[0], "due_time": parts[1] if len(parts) > 1 else ""})
+        if cmd == "/done" and arg.isdigit():
+            return "complete_task", self.execute("complete_task", {"id": int(arg)})
+        if cmd == "/remember" and arg:
+            return "save_memory", self.execute("save_memory", {"fact": arg})
+        if cmd == "/memories":
+            return "list_memories", self.execute("list_memories", {})
+        if cmd == "/forget" and arg.isdigit():
+            return "delete_memory", self.execute("delete_memory", {"id": int(arg)})
         return None
 
     def execute(self, name: str, args: Dict[str, Any]) -> str:
@@ -208,6 +228,27 @@ class PCToolExecutor:
                 return self.accessibility.read_clipboard()
             if name == "time_battery":
                 return self.accessibility.time_and_battery_report()
+            if name == "media_control":
+                return self._media_control(str(args.get("action", "play_pause")))
+            if name == "search_files":
+                return self._search_files(str(args.get("query", "")))
+            if name == "add_task":
+                t = self.planner_memory.add_task(str(args.get("title", "")), str(args.get("due_time", "")))
+                return f"Added to Day Planner (#{t['id']}): {t['title']}" + (f" at {t['due_time']}" if t['due_time'] else "")
+            if name == "list_tasks":
+                return self.planner_memory.format_planner_prompt()
+            if name == "complete_task":
+                ok = self.planner_memory.toggle_task(int(args.get("id", 0)), completed=True)
+                return "Task marked complete!" if ok else "Task ID not found."
+            if name == "save_memory":
+                m = self.planner_memory.add_memory(str(args.get("fact", "")), str(args.get("category", "general")))
+                return f"Saved to Permanent Memory (#{m['id']}): {m['fact']}"
+            if name == "list_memories":
+                mems = self.planner_memory.list_memories()
+                return "Permanent Memories:\n" + "\n".join(f"  #{m['id']}: {m['fact']}" for m in mems) if mems else "Memory vault is empty."
+            if name == "delete_memory":
+                ok = self.planner_memory.delete_memory(int(args.get("id", 0)))
+                return "Memory deleted." if ok else "Memory ID not found."
             return f"Unknown tool: {name}"
         except Exception as exc:
             return f"Tool '{name}' error: {exc}"
@@ -425,3 +466,53 @@ class PCToolExecutor:
             return f"Unsupported GUI action: {act}"
         except Exception as exc:
             return f"GUI automation error: {exc}"
+
+    def _media_control(self, action: str) -> str:
+        act = (action or "play_pause").strip().lower()
+        vk_map = {
+            "play": 0xB3,
+            "pause": 0xB3,
+            "play_pause": 0xB3,
+            "next": 0xB0,
+            "prev": 0xB1,
+            "previous": 0xB1,
+            "stop": 0xB2,
+            "mute": 0xAD,
+        }
+        vk = vk_map.get(act)
+        if vk is None:
+            return f"Unknown media action '{act}'. Use play_pause, next, prev, stop, or mute."
+        if platform.system() != "Windows":
+            return f"Media control '{act}' is only supported on Windows."
+        try:
+            import ctypes
+
+            ctypes.windll.user32.keybd_event(vk, 0, 0, 0)
+            ctypes.windll.user32.keybd_event(vk, 0, 2, 0)
+            return f"Media command '{act}' sent."
+        except Exception as exc:
+            return f"Media control error: {exc}"
+
+    def _search_files(self, query: str) -> str:
+        q = (query or "").strip().lower()
+        if not q:
+            return "Please provide a filename keyword to search."
+        home = Path.home()
+        roots = [home / "Desktop", home / "Documents", home / "Downloads"]
+        hits = []
+        for root in roots:
+            if not root.exists():
+                continue
+            try:
+                for p in root.rglob("*"):
+                    if q in p.name.lower():
+                        hits.append(str(p))
+                        if len(hits) >= 20:
+                            break
+            except Exception:
+                continue
+            if len(hits) >= 20:
+                break
+        if not hits:
+            return f"No files matching '{query}' found in Desktop, Documents, or Downloads."
+        return f"Found {len(hits)} matching file(s):\n" + "\n".join(f"  - {h}" for h in hits)

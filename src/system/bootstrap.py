@@ -39,7 +39,30 @@ class LocalBootstrapManager:
         self.router = router
         self.monitor = monitor
 
+    def detect_nvidia_vram_gb(self) -> float:
+        try:
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            out = subprocess.check_output(
+                ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+                creationflags=flags,
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=3,
+            ).strip()
+            if out:
+                mb = float(out.splitlines()[0].strip())
+                return round(mb / 1024.0, 2)
+        except Exception:
+            pass
+        return 0.0
+
     def choose_best_model_for_pc(self) -> str:
+        vram = self.detect_nvidia_vram_gb()
+        if 3.0 <= vram <= 5.5:
+            # 4 GB VRAM GPUs like GTX 1650: qwen3.5:2b fits 100% in VRAM for ~25-32 tok/s
+            return "qwen3.5:2b"
+        if vram >= 6.0:
+            return "qwen3.5:4b"
         info = self.monitor.get_static_pc_info()
         ram = float(info.get("ram_total_gb", 8.0))
         if ram < 6.5:

@@ -1,11 +1,11 @@
-; Nova PC v4.2 — Dual-Mode Inno Setup 6 Windows 10 & 11 Installer
+; Nova PC v5.0 — Dual-Mode Inno Setup 6 Windows 10 & 11 Installer
 ; Offers TWO installation modes right inside the setup wizard:
 ;   Mode 1: Normal PC Installation (Standard install, Desktop/Start Menu shortcuts, 24/7 Boot Auto-Start)
 ;   Mode 2: Pendrive / Portable USB Mode (Installs onto USB drive, creates autorun.inf + Launch_NovaPC.bat,
 ;           zero host-PC clutter, and optionally installs NovaUSBWatcher.exe on this PC for true plug-in auto-run!)
 
 #define MyAppName "Nova PC"
-#define MyAppVersion "4.2.0"
+#define MyAppVersion "5.0.0"
 #define MyAppPublisher "Nova PC"
 #define MyAppExeName "NovaPC.exe"
 #define MyAppGuidePdf "docs\NovaPC_Complete_Guide.pdf"
