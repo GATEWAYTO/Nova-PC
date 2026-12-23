@@ -18,6 +18,25 @@ from src.paths import OLLAMA_MODELS_DIR, OLLAMA_RUNTIME_DIR
 
 logger = logging.getLogger("NovaPC.AIRouter")
 
+import re as _re
+
+
+def _is_corrupted_repetition(text: str) -> bool:
+    """Detect token-repetition loops like 'AAAAAAA.AAaaAa' or 'aaaa.q se aaaa'."""
+    if not text:
+        return False
+    # 12+ repeated identical letters (case-insensitive)
+    if _re.search(r"([A-Za-z\u0900-\u097F])\1{11,}", text, flags=_re.IGNORECASE):
+        return True
+    # High density of a single character in a long string (>70% 'a' or similar)
+    cleaned = _re.sub(r"[\s.,!?;:\-'\"]+", "", text).lower()
+    if len(cleaned) >= 24:
+        most_common = max(cleaned.count(ch) for ch in set(cleaned))
+        if most_common / len(cleaned) >= 0.70:
+            return True
+    return False
+
+
 
 class AIRouter:
     """
@@ -44,8 +63,11 @@ class AIRouter:
         hist_limit = 6 if quick_mode else 12
         for m in history[-hist_limit:]:
             role = m.get("role", "user")
+            content = str(m.get("content", ""))
+            if role == "assistant" and _is_corrupted_repetition(content):
+                continue
             if role in ("user", "assistant"):
-                msgs.append({"role": role, "content": m.get("content", "")})
+                msgs.append({"role": role, "content": content})
 
         if image_b64:
             msgs.append(
@@ -110,6 +132,7 @@ class AIRouter:
 
         if not stream:
             resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+            resp.encoding = "utf-8"
             if resp.status_code >= 400:
                 raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:260]}")
             data = resp.json()
@@ -128,6 +151,7 @@ class AIRouter:
         token_count = 0
         gen_start = 0.0
         with requests.post(url, headers=headers, json=payload, timeout=timeout, stream=True) as resp:
+            resp.encoding = "utf-8"
             if resp.status_code >= 400:
                 raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:260]}")
             ctype = (resp.headers.get("Content-Type") or "").lower()
@@ -144,10 +168,10 @@ class AIRouter:
                             on_token(content.strip(), content.strip(), max(1, len(content.split())), 0.0)
                         return content.strip()
 
-            for raw_line in resp.iter_lines(decode_unicode=True):
-                if not raw_line:
+            for raw_bytes in resp.iter_lines(decode_unicode=False):
+                if not raw_bytes:
                     continue
-                line = raw_line.strip()
+                line = raw_bytes.decode("utf-8", errors="replace").strip()
                 if line.startswith("data:"):
                     line = line[5:].strip()
                 if not line or line == "[DONE]":
@@ -170,8 +194,12 @@ class AIRouter:
                     chunks.append(piece)
                     elapsed_gen = max(0.05, time.time() - gen_start)
                     tps = token_count / elapsed_gen
+                    joined = "".join(chunks)
+                    if token_count >= 16 and _is_corrupted_repetition(joined[-80:]):
+                        logger.warning("Detected token repetition loop from %s; breaking stream early.", model)
+                        break
                     if on_token:
-                        on_token(piece, "".join(chunks), token_count, tps)
+                        on_token(piece, joined, token_count, tps)
 
         full = "".join(chunks).strip()
         if not full:
@@ -220,6 +248,7 @@ class AIRouter:
 
         if not stream:
             resp = requests.post(url, headers=headers, json=payload, timeout=60)
+            resp.encoding = "utf-8"
             if resp.status_code >= 400:
                 raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:260]}")
             data = resp.json()
@@ -233,10 +262,14 @@ class AIRouter:
         token_count = 0
         gen_start = 0.0
         with requests.post(url, headers=headers, json=payload, timeout=60, stream=True) as resp:
+            resp.encoding = "utf-8"
             if resp.status_code >= 400:
                 raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:260]}")
-            for raw_line in resp.iter_lines(decode_unicode=True):
-                if not raw_line or not raw_line.startswith("data:"):
+            for raw_bytes in resp.iter_lines(decode_unicode=False):
+                if not raw_bytes:
+                    continue
+                raw_line = raw_bytes.decode("utf-8", errors="replace")
+                if not raw_line.startswith("data:"):
                     continue
                 line = raw_line[5:].strip()
                 if not line:
@@ -278,9 +311,16 @@ class AIRouter:
             model = local_cfg.get("model", "qwen3.5:4b")
             read_timeout = int(local_cfg.get("read_timeout_seconds", 300))
             disable_thinking = bool(local_cfg.get("disable_thinking", True))
-            extra_payload: Dict[str, Any] = {}
+            extra_payload: Dict[str, Any] = {
+                "top_p": 0.9,
+                "frequency_penalty": 0.35,
+                "presence_penalty": 0.25,
+            }
             if disable_thinking and ("11434" in url or local_cfg.get("server_type", "ollama") == "ollama"):
-                extra_payload = {"think": False, "reasoning_effort": "none"}
+                # Only send think=False to qwen3/deepseek thinking models (prevents quirks on qwen2.5/llama)
+                ml = model.lower()
+                if "qwen3" in ml or "deepseek-r1" in ml:
+                    extra_payload["think"] = False
 
             warm = self.is_model_warm_in_ram(model)
             est_sec = int(max(4, min(25, self._last_local_latency))) if warm else 28
@@ -471,9 +511,12 @@ class AIRouter:
         try:
             env = os.environ.copy()
             env["OLLAMA_HOST"] = "127.0.0.1:11434"
-            if self.config.get("ai", "local", "flash_attention", default=True):
+            # Default Flash Attention OFF & standard f16 KV cache (fixes AAAA gibberish on GTX 1650 & CPU)
+            if self.config.get("ai", "local", "flash_attention", default=False):
                 env["OLLAMA_FLASH_ATTENTION"] = "1"
-            kv_type = str(self.config.get("ai", "local", "kv_cache_type", default="q8_0") or "").strip()
+            else:
+                env["OLLAMA_FLASH_ATTENTION"] = "0"
+            kv_type = str(self.config.get("ai", "local", "kv_cache_type", default="") or "").strip()
             if kv_type:
                 env["OLLAMA_KV_CACHE_TYPE"] = kv_type
             if self.config.get("ai", "local", "portable_models_dir", default=True):

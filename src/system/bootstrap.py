@@ -25,6 +25,7 @@ from src.paths import (
     OLLAMA_MODELS_DIR,
     OLLAMA_RUNTIME_DIR,
     VOSK_MODELS_DIR,
+    get_writable_vosk_dir,
     ensure_portable_dirs,
     get_guide_pdf_path,
 )
@@ -132,17 +133,17 @@ class LocalBootstrapManager:
     def choose_best_model_for_pc(self) -> str:
         vram = self.detect_nvidia_vram_gb()
         if 3.0 <= vram <= 5.5:
-            # 4 GB VRAM GPUs like GTX 1650: qwen3.5:2b fits 100% in VRAM for ~25-32 tok/s
-            return "qwen3.5:2b"
+            # 4 GB VRAM GPUs like GTX 1650: qwen2.5:3b is rock-solid for Hindi/Hinglish/English
+            return "qwen2.5:3b"
         if vram >= 6.0:
             return "qwen3.5:4b"
         info = self.monitor.get_static_pc_info()
         ram = float(info.get("ram_total_gb", 8.0))
         if ram < 6.5:
-            return "qwen3.5:0.8b"
+            return "qwen2.5:0.5b"
         if ram < 10.5:
-            return "qwen2.5:3b"
-        return "qwen3.5:4b"
+            return "qwen2.5:1.5b"
+        return "qwen2.5:3b"
 
     def run_zero_click_setup(
         self,
@@ -243,60 +244,86 @@ class LocalBootstrapManager:
         model_id: str,
         progress_cb: Callable[[str], None],
     ) -> Tuple[bool, str]:
-        """One-Click Offline Vosk Audio Input Installer & Live Mic Verifier."""
+        """One-Click Offline Vosk Audio Input Installer & Live Mic Verifier (bulletproof)."""
         ensure_portable_dirs()
-        VOSK_MODELS_DIR.mkdir(parents=True, exist_ok=True)
+        vosk_root = get_writable_vosk_dir()
+        vosk_root.mkdir(parents=True, exist_ok=True)
         entry = next((m for m in VOSK_MODEL_CATALOG if m["id"] == model_id), VOSK_MODEL_CATALOG[0])
         mid = entry["id"]
-        target_dir = VOSK_MODELS_DIR / mid
-        zip_file = VOSK_MODELS_DIR / f"{mid}.zip"
+        target_dir = vosk_root / mid
+        part_file = vosk_root / f"{mid}.zip.part"
+        zip_file = vosk_root / f"{mid}.zip"
 
         # Step 1: Ensure Windows desktop microphone permission is enabled
         progress_cb("[1/4] Checking & enabling Windows Microphone permission for desktop apps...")
         enable_windows_mic_permission_user()
 
+        def _is_valid_vosk(p: Path) -> bool:
+            return p.is_dir() and ((p / "conf").exists() or (p / "am").exists())
+
         # Step 2: Download official Vosk model zip if not already extracted
-        if not (target_dir.exists() and ((target_dir / "conf").exists() or (target_dir / "am").exists())):
+        if not _is_valid_vosk(target_dir):
             try:
-                progress_cb(f"[2/4] Downloading {mid} ({entry['size']}) from alphacephei.com...")
-                with requests.get(entry["url"], stream=True, timeout=300) as r:
+                progress_cb(f"[2/4] Downloading {mid} ({entry['size']}) into {vosk_root}...")
+                headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) NovaPC/1.0.3"}
+                with requests.get(entry["url"], headers=headers, stream=True, timeout=(20, 300), allow_redirects=True) as r:
                     r.raise_for_status()
                     total = int(r.headers.get("content-length") or 0)
                     done = 0
-                    with open(zip_file, "wb") as f:
+                    last_pct = -1
+                    with open(part_file, "wb") as f:
                         for chunk in r.iter_content(chunk_size=131072):
                             if chunk:
                                 f.write(chunk)
                                 done += len(chunk)
                                 if total > 0:
                                     pct = int((done / total) * 100)
-                                    progress_cb(f"[2/4] Downloading {mid}: {pct}%")
+                                    if pct != last_pct:
+                                        last_pct = pct
+                                        progress_cb(f"[2/4] Downloading {mid}: {pct}% ({done // (1024*1024)}/{max(1, total // (1024*1024))} MB)")
+                part_file.replace(zip_file)
             except Exception as exc:
-                return False, f"Vosk download failed: {exc}"
+                try:
+                    part_file.unlink(missing_ok=True)
+                except Exception:
+                    pass
+                return False, f"Vosk download failed ({exc}). Check internet connection and retry."
 
-            # Step 3: Extract cleanly
+            # Step 3: Extract cleanly and locate extracted folder
             try:
-                progress_cb(f"[3/4] Extracting {mid} into {VOSK_MODELS_DIR}...")
+                progress_cb(f"[3/4] Extracting {mid} into {vosk_root}...")
                 with zipfile.ZipFile(zip_file, "r") as zf:
-                    zf.extractall(VOSK_MODELS_DIR)
+                    zf.extractall(vosk_root)
                 try:
                     zip_file.unlink(missing_ok=True)
                 except Exception:
                     pass
+                if not _is_valid_vosk(target_dir):
+                    for child in sorted(vosk_root.iterdir()):
+                        if _is_valid_vosk(child):
+                            target_dir = child
+                            mid = child.name
+                            break
+                if not _is_valid_vosk(target_dir):
+                    return False, f"Extracted {mid}, but could not find conf/am model files inside {vosk_root}."
             except Exception as exc:
                 return False, f"Vosk extraction failed: {exc}"
         else:
-            progress_cb(f"[2/4] Vosk model '{mid}' is already installed locally!")
+            progress_cb(f"[2/4] Vosk model '{mid}' is already installed locally at {target_dir}!")
 
         # Step 4: Verify Vosk loads & probe microphone
-        progress_cb(f"[4/4] Verifying offline Vosk engine & testing your microphone...")
+        progress_cb(f"[4/4] Verifying offline Vosk engine ({mid}) & testing your microphone...")
+        vosk_loaded = False
+        vosk_warn = ""
         try:
             from vosk import Model, SetLogLevel
 
             SetLogLevel(-1)
             _ = Model(str(target_dir))
+            vosk_loaded = True
         except Exception as exc:
-            return False, f"Vosk model extracted, but loading failed: {exc}"
+            vosk_warn = f" (Vosk DLL note: {exc})"
+            logger.warning("Vosk load warning: %s", exc)
 
         self.config.set("voice", "vosk_model", mid)
         self.config.set("voice", "stt_engine", "auto")
@@ -304,10 +331,14 @@ class LocalBootstrapManager:
 
         dev_idx = self.config.get("voice", "mic_device_index", default=None)
         probe = probe_microphone(device_index=dev_idx, duration=0.8)
-        if probe.get("ok"):
-            msg = f"Vosk Audio Ready ({mid})! {probe['message']}"
-            progress_cb("ALL VOICE CHECKS PASSED! " + msg)
+        if vosk_loaded and probe.get("ok"):
+            msg = f"ALL VOICE CHECKS PASSED! Offline Vosk ({mid}) Ready | {probe['message']}"
+            progress_cb(msg)
             return True, msg
-        msg = f"Vosk model ({mid}) installed, but mic check reported: {probe.get('message')}"
+        if not vosk_loaded:
+            msg = f"Model saved at {target_dir}, but Vosk engine could not initialize{vosk_warn}. Online sounddevice mic is still active."
+            progress_cb(msg)
+            return False, msg
+        msg = f"Vosk ({mid}) ready, but mic check reported: {probe.get('message')}"
         progress_cb(msg)
         return True, msg

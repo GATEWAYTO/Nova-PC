@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.config_manager import ConfigManager
-from src.paths import VOSK_MODELS_DIR
+from src.paths import VOSK_MODELS_DIR, get_user_vosk_dir
 
 logger = logging.getLogger("NovaPC.STT")
 
@@ -37,18 +37,21 @@ def list_microphones() -> List[Tuple[Optional[int], str]]:
 
 
 def find_vosk_model_dir(preferred_name: Optional[str] = None) -> Optional[Path]:
-    """Locate an extracted Vosk model directory inside NovaPC/models/vosk/."""
-    if not VOSK_MODELS_DIR.exists():
-        return None
+    """Locate an extracted Vosk model directory in portable models/vosk/ or LocalAppData fallback."""
+    roots = [VOSK_MODELS_DIR, get_user_vosk_dir()]
     if preferred_name:
-        cand = VOSK_MODELS_DIR / preferred_name
-        if cand.is_dir() and ((cand / "conf").exists() or (cand / "am").exists()):
-            return cand
-    if (VOSK_MODELS_DIR / "conf").exists() or (VOSK_MODELS_DIR / "am").exists():
-        return VOSK_MODELS_DIR
-    for child in sorted(VOSK_MODELS_DIR.iterdir()):
-        if child.is_dir() and ((child / "conf").exists() or (child / "am").exists()):
-            return child
+        for root in roots:
+            cand = root / preferred_name
+            if cand.is_dir() and ((cand / "conf").exists() or (cand / "am").exists()):
+                return cand
+    for root in roots:
+        if not root.exists():
+            continue
+        if (root / "conf").exists() or (root / "am").exists():
+            return root
+        for child in sorted(root.iterdir()):
+            if child.is_dir() and ((child / "conf").exists() or (child / "am").exists()):
+                return child
     return None
 
 

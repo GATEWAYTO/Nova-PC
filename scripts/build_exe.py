@@ -45,6 +45,18 @@ def main() -> None:
         str(ICON),
         "--collect-all",
         "webview",
+        "--collect-all",
+        "vosk",
+        "--collect-all",
+        "sounddevice",
+        "--collect-all",
+        "_sounddevice_data",
+        "--hidden-import",
+        "speech_recognition",
+        "--hidden-import",
+        "vosk",
+        "--hidden-import",
+        "sounddevice",
         "--collect-data",
         "customtkinter",
         "--collect-data",
@@ -136,7 +148,7 @@ def main() -> None:
     if readme.exists():
         shutil.copy2(readme, DIST_PORTABLE / "README.md")
 
-    print(f"SUCCESS! Single-folder portable Nova PC v1.0 (Win 10/11) ready at: {DIST_PORTABLE}")
+    print(f"SUCCESS! Single-folder portable Nova PC v1.0.3 (Win 10/11) ready at: {DIST_PORTABLE}")
 
 
 if __name__ == "__main__":

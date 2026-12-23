@@ -143,3 +143,25 @@ def is_portable_usb_mode() -> bool:
     except Exception:
         pass
     return False
+
+
+def get_user_vosk_dir() -> Path:
+    """User-writable fallback directory for Vosk models if Program Files is read-only."""
+    local_app = os.environ.get("LOCALAPPDATA")
+    if local_app:
+        return Path(local_app) / "NovaPC" / "models" / "vosk"
+    return Path.home() / ".novapc" / "models" / "vosk"
+
+
+def get_writable_vosk_dir() -> Path:
+    """Return VOSK_MODELS_DIR if writable, otherwise fall back to user LocalAppData."""
+    for candidate in (VOSK_MODELS_DIR, get_user_vosk_dir()):
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            probe = candidate / ".write_test"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink(missing_ok=True)
+            return candidate
+        except Exception:
+            continue
+    return get_user_vosk_dir()
