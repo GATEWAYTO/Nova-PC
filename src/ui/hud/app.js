@@ -779,3 +779,11 @@ window.addEventListener("DOMContentLoaded", () => {
     }
   }, 450);
 });
+
+async function toggleMaximize() {
+  if (api()) {
+    const isMax = await api().toggle_maximize();
+    const btn = document.getElementById('maxBtn');
+    if (btn) btn.classList.toggle('btn-active', !!isMax);
+  }
+}

@@ -1,11 +1,11 @@
-; Nova PC v1.0 — Dual-Mode Inno Setup 6 Windows 10 & 11 Installer
+; Nova PC v1.0.1 — Dual-Mode Inno Setup 6 Windows 10 & 11 Installer
 ; Offers TWO installation modes right inside the setup wizard:
 ;   Mode 1: Normal PC Installation (Standard install, Desktop/Start Menu shortcuts, 24/7 Boot Auto-Start)
 ;   Mode 2: Pendrive / Portable USB Mode (Installs onto USB drive, creates autorun.inf + Launch_NovaPC.bat,
 ;           zero host-PC clutter, and optionally installs NovaUSBWatcher.exe on this PC for true plug-in auto-run!)
 
 #define MyAppName "Nova PC"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "Nova PC"
 #define MyAppExeName "NovaPC.exe"
 #define MyAppGuidePdf "docs\NovaPC_Complete_Guide.pdf"
@@ -19,7 +19,7 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -87,6 +87,11 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "NovaPC_USBWatcher"; ValueData: """{localappdata}\NovaPC-USBWatcher\NovaUSBWatcher.exe"""; Flags: uninsdeletevalue; Tasks: usbautorun
 
 [Run]
+
+; Grant Windows Firewall inbound rule for NovaPC.exe
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Nova PC"" dir=in action=allow program=""{app}\NovaPC.exe"" enable=yes"; Flags: runhidden
+; Open Windows Microphone Privacy Settings so desktop app access can be confirmed
+Filename: "cmd.exe"; Parameters: "/c start ms-settings:privacy-microphone"; Description: "Check Windows Microphone Permission"; Flags: postinstall nowait shellexec skipifsilent
 Filename: "{localappdata}\NovaPC-USBWatcher\NovaUSBWatcher.exe"; Flags: nowait runhidden; Tasks: usbautorun
 Filename: "{app}\{#MyAppGuidePdf}"; Description: "Open Offline Setup & Hotkeys Guide (PDF)"; Flags: postinstall shellexec skipifsilent unchecked
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName} now (Zero-Click Local AI Setup)"; Flags: nowait postinstall skipifsilent

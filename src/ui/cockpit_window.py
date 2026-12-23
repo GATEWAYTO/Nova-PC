@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 """
-Nova PC v1.0 — Modular 4-Pop-Up Glass HUD, Custom Widget Studio, 10 Fonts,
+Nova PC v1.0.1 — Modular 4-Pop-Up Glass HUD, Custom Widget Studio, 10 Fonts,
 Instant Phrase-by-Phrase Voice, Multi-Step Autonomous Agent & Dual-Mode Desktop AI.
 """
 
@@ -307,7 +307,7 @@ class NovaCockpitApp:
         payload = self._get_appearance_payload()
         self._broadcast_js(f"window.novaApplyAppearance({json.dumps(payload)});")
         op = payload["glass_opacity"]
-        _apply_win32_glass_opacity("Nova PC v1.0 — Modular Glass Cockpit", op)
+        _apply_win32_glass_opacity("Nova PC v1.0.1 — Modular Glass Cockpit", op)
         for title in self._panel_titles.values():
             _apply_win32_glass_opacity(title, op)
 
@@ -408,7 +408,7 @@ class NovaCockpitApp:
                         title = f"Nova Widget - {w.get('title', wid)}"
                         win = webview.create_window(
                             title=title,
-                            url=f"{hud_panel_uri}?panel=widget&id={wid}",
+                            url=hud_panel_uri,
                             js_api=self,
                             width=int(w.get("width", 280)),
                             height=int(w.get("height", 190)),
@@ -496,7 +496,7 @@ class NovaCockpitApp:
         if not recent:
             self._ui_append(
                 "assistant",
-                "नमस्ते मालिक! Nova PC v1.0 तैयार है।\n"
+                "नमस्ते मालिक! Nova PC v1.0.1 तैयार है।\n"
                 "• 4-Pop-Up See-Through Desktop HUD (real desktop visible in the middle!)\n"
                 "• 10 Built-In Fonts + Custom Widget Studio (add/dock/float widgets anytime)\n"
                 "• Instant 'Working on it' + Phrase-by-Phrase Streaming Voice + Multi-Step Agent Loop\n"
@@ -514,6 +514,9 @@ class NovaCockpitApp:
             self._apply_hud_layout_mode()
 
     def on_popup_ready(self, panel_type: str = "", widget_id: str = "") -> None:
+        self._apply_appearance_all()
+        self._sync_planner_memory_widgets()
+        return
         self._apply_appearance_all()
         self._sync_planner_memory_widgets()
 
@@ -611,7 +614,7 @@ class NovaCockpitApp:
                 reply, _ = self.router.chat(
                     user_text=p,
                     history=[],
-                    system_prompt="You are Nova PC v1.0 In-Place Text Assistant. Be fast, clean, and direct.",
+                    system_prompt="You are Nova PC v1.0.1 In-Place Text Assistant. Be fast, clean, and direct.",
                     quick_mode=True,
                 )
                 self._eval_js(f"window.novaSetSelectResult({json.dumps(reply)});")
@@ -759,6 +762,19 @@ class NovaCockpitApp:
         self.dictation.stop()
         self._ui_state("24/7 ONLINE")
 
+    def toggle_maximize(self) -> bool:
+        if self._window is None:
+            return False
+        self._maximized = not getattr(self, '_maximized', False)
+        try:
+            if self._maximized:
+                self._window.maximize()
+            else:
+                self._window.restore()
+        except Exception:
+            pass
+        return self._maximized
+
     def toggle_pin(self) -> bool:
         self._pinned = not self._pinned
         self.config.set("app", "always_on_top", self._pinned)
@@ -783,7 +799,7 @@ class NovaCockpitApp:
         self._hud_visible = True
         mode = str(self.config.get("app", "hud_layout_mode", default="floating_4panel"))
         if mode == "minimal_popup":
-            self._show_minimal_speech_popup("Nova PC v1.0 Ready — speak or type below.")
+            self._show_minimal_speech_popup("Nova PC v1.0.1 Ready — speak or type below.")
         else:
             self._apply_hud_layout_mode()
 
@@ -818,7 +834,7 @@ class NovaCockpitApp:
         gpu_line = f"NVIDIA {vram} GB VRAM (Flash Attention + q8_0 KV Cache ON)" if vram > 0 else "CPU-Only Mode (Zero-GPU Ready)"
         pdf_ok = "Bundled & Ready" if get_guide_pdf_path().exists() else "Auto-extracts on launch"
         summary = (
-            f"Version         : Nova PC v1.0\n"
+            f"Version         : Nova PC v1.0.1\n"
             f"PC Name         : {info['hostname']}\n"
             f"OS              : {info['os']}\n"
             f"CPU             : {info['processor']} ({info['cpu_cores_logical']} threads)\n"
@@ -1096,7 +1112,7 @@ class NovaCockpitApp:
         self._paused = False
         self._eval_js("window.novaShowPause(false);")
         self._ui_state("24/7 ONLINE")
-        self._ui_append("system", "Emergency Stop cleared. Nova PC v1.0 is back online!")
+        self._ui_append("system", "Emergency Stop cleared. Nova PC v1.0.1 is back online!")
         self._earcon("success")
         self.speaker.speak("नमस्ते मालिक, नोवा पीसी फिर से चालू है।", force_hindi=True)
 
@@ -1197,7 +1213,7 @@ class NovaCockpitApp:
 
             if quick_mode and not needs_tools:
                 full_sys = (
-                    "You are Nova PC v1.0, a fast personal AI assistant. Give direct, natural spoken answers in 2-5 short sentences. "
+                    "You are Nova PC v1.0.1, a fast personal AI assistant. Give direct, natural spoken answers in 2-5 short sentences. "
                     f"{lang_rule}\n{mem_block}\n{extra_kb_ctx}"
                 )
             else:
@@ -1309,7 +1325,7 @@ class NovaCockpitApp:
             self._ui_state("24/7 ONLINE")
 
     def _vision_screen_narrate(self, image_bytes: bytes, question: str) -> str:
-        sys_p = "You are Nova PC v1.0 narrating the Windows screen clearly for a user (including blind users)."
+        sys_p = "You are Nova PC v1.0.1 narrating the Windows screen clearly for a user (including blind users)."
         reply, _ = self.router.chat(user_text=question, history=[], system_prompt=sys_p, image_bytes=image_bytes, quick_mode=True)
         return reply
 
@@ -1358,7 +1374,7 @@ class NovaCockpitApp:
                     pystray.MenuItem("Greet ('नमस्ते मालिक')", lambda _i, _m: self.speaker.speak_greeting()),
                     pystray.MenuItem("Open Offline PDF Manual", lambda _i, _m: self.open_pdf_guide()),
                 )
-                self._tray_icon = pystray.Icon("NovaPC", img, "Nova PC v1.0 (Modular Glass HUD)", menu)
+                self._tray_icon = pystray.Icon("NovaPC", img, "Nova PC v1.0.1 (Modular Glass HUD)", menu)
                 self._tray_icon.run()
             except Exception as exc:
                 logger.debug("Tray icon unavailable: %s", exc)
@@ -1369,7 +1385,7 @@ class NovaCockpitApp:
         import webview
 
         hud_dir = _get_hud_dir()
-        title = "Nova PC v1.0 — Modular Glass Cockpit"
+        title = "Nova PC v1.0.1 — Modular Glass Cockpit"
         mode = str(self.config.get("app", "hud_layout_mode", default="floating_4panel"))
 
         self._window = webview.create_window(
@@ -1405,11 +1421,11 @@ class NovaCockpitApp:
                 custom_x=pc.get("x"),
                 custom_y=pc.get("y"),
             )
-            ptitle = f"Nova PC v1.0 HUD - {pid}"
+            ptitle = f"Nova PC v1.0.1 HUD - {pid}"
             show_now = (mode == "floating_4panel" and pc.get("enabled", True))
             pwin = webview.create_window(
                 title=ptitle,
-                url=f"{panel_uri}?panel={pid}",
+                url=panel_uri,
                 js_api=self,
                 width=w,
                 height=h,
@@ -1447,6 +1463,12 @@ class NovaCockpitApp:
             time.sleep(1.0)
             self._apply_appearance_all()
             self._sync_floating_widgets()
+            for pid, pwin in self._panel_windows.items():
+                try:
+                    pwin.evaluate_js(f"if(window.novaInitPanel) window.novaInitPanel({json.dumps(pid)}, '');")
+                except Exception:
+                    pass
+
             if self.config.get("voice", "greet_on_startup", default=True):
                 if self.config.get("voice", "speak_system_brief_on_wake", default=False):
                     self.speaker.speak_greeting(with_brief=self.monitor.format_hindi_brief())

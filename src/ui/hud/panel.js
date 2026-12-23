@@ -1,8 +1,8 @@
 /* Nova PC v1.0 — Floating Desktop Pop-Up Panel Controller */
 const api = () => (window.pywebview && window.pywebview.api) ? window.pywebview.api : null;
 const params = new URLSearchParams(window.location.search);
-const panelType = params.get("panel") || "bottom_orb";
-const widgetId = params.get("id") || "";
+let panelType = params.get("panel") || "bottom_orb";
+let widgetId = params.get("id") || "";
 
 const SCALE_MAP = { small: 0.9, normal: 1.0, large: 1.15, xl: 1.3 };
 let orbState = "24/7 ONLINE";
@@ -208,3 +208,9 @@ window.novaRenderWidgets = function(widgets) {
 
 renderShell();
 window.addEventListener("pywebviewready", () => { if (api()) api().on_popup_ready(panelType, widgetId); });
+
+window.novaInitPanel = function(pType, wId) {
+  panelType = pType || 'bottom_orb';
+  widgetId = wId || '';
+  renderShell();
+};
