@@ -120,7 +120,7 @@ def main() -> None:
     run(usb_cmd)
 
 
-    for sub in ("assets", "config", "docs", "runtime/ollama", "models/vosk", "models/ollama", "downloads", "logs"):
+    for sub in ("assets", "assets/fonts", "config", "docs", "knowledge", "runtime/ollama", "models/vosk", "models/ollama", "downloads", "logs"):
         (DIST_PORTABLE / sub).mkdir(parents=True, exist_ok=True)
 
     for asset in ("icon.ico", "icon.png"):
@@ -136,7 +136,7 @@ def main() -> None:
     if readme.exists():
         shutil.copy2(readme, DIST_PORTABLE / "README.md")
 
-    print(f"SUCCESS! Single-folder portable Nova PC v4.2 (Win 10/11) ready at: {DIST_PORTABLE}")
+    print(f"SUCCESS! Single-folder portable Nova PC v1.0 (Win 10/11) ready at: {DIST_PORTABLE}")
 
 
 if __name__ == "__main__":

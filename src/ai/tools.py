@@ -6,7 +6,9 @@ import logging
 import os
 import platform
 import re
+import shutil
 import subprocess
+import time
 import urllib.parse
 import webbrowser
 from pathlib import Path
@@ -18,6 +20,8 @@ from src.config_manager import ConfigManager
 from src.paths import DOWNLOADS_DIR
 from src.system.accessibility import BlindControlEngine
 from src.system.planner_memory import PlannerMemoryManager
+from src.system.routines import RoutineManager
+from src.system.knowledge_base import LocalKnowledgeBase
 from src.system.monitor import SystemMonitor
 from src.system.optimizer import run_startup_optimization
 
@@ -81,12 +85,16 @@ class PCToolExecutor:
         monitor: SystemMonitor,
         accessibility: Optional[BlindControlEngine] = None,
         planner_memory: Optional[PlannerMemoryManager] = None,
+        routines: Optional[RoutineManager] = None,
+        knowledge_base: Optional[LocalKnowledgeBase] = None,
         screen_vision_callback: Optional[Callable[[bytes, str], str]] = None,
     ) -> None:
         self.config = config
         self.monitor = monitor
         self.accessibility = accessibility or BlindControlEngine()
         self.planner_memory = planner_memory or PlannerMemoryManager()
+        self.routines = routines or RoutineManager()
+        self.knowledge_base = knowledge_base or LocalKnowledgeBase()
         self.screen_vision_callback = screen_vision_callback
 
     def _allowed(self, perm_key: str) -> bool:
@@ -170,6 +178,15 @@ class PCToolExecutor:
             return "list_memories", self.execute("list_memories", {})
         if cmd == "/forget" and arg.isdigit():
             return "delete_memory", self.execute("delete_memory", {"id": int(arg)})
+        if cmd == "/organize":
+            return "organize_folder", self.execute("organize_folder", {"path": arg or "downloads"})
+        if cmd == "/routine":
+            return "run_routine", self.execute("run_routine", {"name": arg or "study"})
+        if cmd == "/docs":
+            docs = self.knowledge_base.list_documents()
+            if not docs:
+                return "docs", "No files in NovaPC/knowledge/ yet. Drop PDF, DOCX, or TXT files there for offline Q&A."
+            return "docs", "Indexed Offline Documents:\n" + "\n".join(f"  - {d['filename']} ({d['chunks']} sections)" for d in docs)
         return None
 
     def execute(self, name: str, args: Dict[str, Any]) -> str:
@@ -209,7 +226,7 @@ class PCToolExecutor:
             if name == "list_buttons":
                 return self.accessibility.list_clickable_elements()
             if name == "click_element":
-                return self.accessibility.click_element(str(args.get("target", "")))
+                return self._click_element_with_retry(str(args.get("target", "")))
             if name == "list_windows":
                 wins = self.accessibility.list_open_windows()
                 return "Open windows:\n" + "\n".join(f"  - {w}" for w in wins) if wins else "No open windows found."
@@ -249,6 +266,17 @@ class PCToolExecutor:
             if name == "delete_memory":
                 ok = self.planner_memory.delete_memory(int(args.get("id", 0)))
                 return "Memory deleted." if ok else "Memory ID not found."
+            if name == "wait":
+                secs = max(0.2, min(15.0, float(args.get("seconds", 2.0))))
+                time.sleep(secs)
+                return f"Waited {secs:.1f} seconds for screen/app to settle."
+            if name == "organize_folder":
+                return self._organize_folder(str(args.get("path", "downloads")))
+            if name == "run_routine":
+                return self.routines.run_routine(str(args.get("name", "study")), self.execute)
+            if name == "search_knowledge":
+                ctx = self.knowledge_base.format_context_for_query(str(args.get("query", "")))
+                return ctx or "No matching passages found in NovaPC/knowledge/."
             return f"Unknown tool: {name}"
         except Exception as exc:
             return f"Tool '{name}' error: {exc}"
@@ -516,3 +544,70 @@ class PCToolExecutor:
         if not hits:
             return f"No files matching '{query}' found in Desktop, Documents, or Downloads."
         return f"Found {len(hits)} matching file(s):\n" + "\n".join(f"  - {h}" for h in hits)
+
+
+    def _click_element_with_retry(self, target: str) -> str:
+        """Self-correcting screen check: if button isn't loaded yet, wait 2s, rescan, and retry once."""
+        res = self.accessibility.click_element(target)
+        low = (res or "").lower()
+        if any(k in low for k in ("not found", "could not find", "no clickable", "failed")):
+            time.sleep(2.0)
+            self.accessibility.list_clickable_elements()
+            res2 = self.accessibility.click_element(target)
+            return f"{res2} (verified after rescan)"
+        return res
+
+    def _organize_folder(self, folder_hint: str) -> str:
+        hint = (folder_hint or "downloads").strip().strip('"').strip("'")
+        low = hint.lower()
+        home = Path.home()
+        if low in ("downloads", "download"):
+            target = home / "Downloads"
+        elif low == "desktop":
+            target = home / "Desktop"
+        elif low == "documents":
+            target = home / "Documents"
+        else:
+            target = Path(hint).expanduser()
+        if not target.exists() or not target.is_dir():
+            return f"Folder not found: {target}"
+
+        buckets = {
+            "PDFs": {".pdf"},
+            "Documents": {".doc", ".docx", ".txt", ".md", ".rtf", ".xls", ".xlsx", ".csv", ".ppt", ".pptx"},
+            "Images": {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".ico"},
+            "Videos": {".mp4", ".mkv", ".avi", ".mov", ".webm"},
+            "Audio": {".mp3", ".wav", ".flac", ".m4a", ".ogg"},
+            "Archives": {".zip", ".rar", ".7z", ".tar", ".gz"},
+            "Installers": {".exe", ".msi", ".msix", ".bat"},
+            "Code": {".py", ".js", ".ts", ".html", ".css", ".json", ".cpp", ".c", ".java"},
+        }
+        moved = 0
+        summary: Dict[str, int] = {}
+        for item in list(target.iterdir()):
+            if not item.is_file() or item.name.startswith("."):
+                continue
+            ext = item.suffix.lower()
+            dest_cat = None
+            for cat, exts in buckets.items():
+                if ext in exts:
+                    dest_cat = cat
+                    break
+            if not dest_cat:
+                continue
+            dest_dir = target / dest_cat
+            dest_dir.mkdir(exist_ok=True)
+            dest_file = dest_dir / item.name
+            if dest_file.exists():
+                stem, suf = item.stem, item.suffix
+                dest_file = dest_dir / f"{stem}_{int(time.time())}{suf}"
+            try:
+                shutil.move(str(item), str(dest_file))
+                moved += 1
+                summary[dest_cat] = summary.get(dest_cat, 0) + 1
+            except Exception as exc:
+                logger.debug("Skip moving %s: %s", item.name, exc)
+        if moved == 0:
+            return f"'{target}' is already organized — no loose files moved."
+        detail = ", ".join(f"{k}: {v}" for k, v in sorted(summary.items()))
+        return f"Organized {moved} file(s) in {target} ({detail})."

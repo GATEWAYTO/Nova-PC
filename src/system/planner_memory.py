@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 """
-Day Planner, Proactive Deadline Reminders & Permanent Long-Term Memory Vault for Nova PC v5.0.
+Day Planner, Proactive Deadline Reminders & Permanent Long-Term Memory Vault for Nova PC v1.0.
 Stored locally inside config/chat_history.db (portable across PCs & Pendrives).
 """
 

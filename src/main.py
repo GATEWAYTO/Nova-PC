@@ -30,7 +30,7 @@ def main() -> None:
     get_guide_pdf_path()
     logger = setup_logging()
     usb_mode = is_portable_usb_mode()
-    logger.info("=== Nova PC v4.2 (Windows 10/11 Futuristic Cockpit | Mode: %s) starting ===", "PENDRIVE USB" if usb_mode else "NORMAL PC")
+    logger.info("=== Nova PC v1.0 (Windows 10/11 Futuristic Cockpit | Mode: %s) starting ===", "PENDRIVE USB" if usb_mode else "NORMAL PC")
 
     clear_stop_flag()
     write_pid_file()
@@ -107,7 +107,7 @@ def main() -> None:
         speaker.shutdown()
         monitor.stop()
         power_watcher.stop()
-        logger.info("=== Nova PC v4.2 exited ===")
+        logger.info("=== Nova PC v1.0 exited ===")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 """
-Live Hands-Free Dictation Engine for Nova PC v4.0.
+Live Hands-Free Dictation Engine for Nova PC v1.0.
 Continuously listens to your voice and types directly into whichever app is focused
 (WhatsApp, Chrome, Notepad, Word, etc.) using clipboard-paste (supports both English & Hindi!).
 Stops when you say 'stop typing', 'stop dictation', 'टाइपिंग बंद करो', or press Ctrl+Alt+D / Ctrl+Alt+X.

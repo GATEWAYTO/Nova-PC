@@ -31,9 +31,14 @@ DOCS_DIR = BASE_DIR / "docs"
 DOWNLOADS_DIR = BASE_DIR / "downloads"
 LOGS_DIR = BASE_DIR / "logs"
 ASSETS_DIR = BASE_DIR / "assets"
+FONTS_DIR = ASSETS_DIR / "fonts"
+KNOWLEDGE_DIR = BASE_DIR / "knowledge"
 
 SETTINGS_FILE = CONFIG_DIR / "settings.json"
 CHAT_DB_FILE = CONFIG_DIR / "chat_history.db"
+WIDGETS_FILE = CONFIG_DIR / "widgets.json"
+ROUTINES_FILE = CONFIG_DIR / "routines.json"
+KNOWLEDGE_DB_FILE = CONFIG_DIR / "knowledge_index.db"
 STOP_FLAG_FILE = CONFIG_DIR / "stop.flag"
 PID_FILE = CONFIG_DIR / "novapc.pid"
 LOG_FILE = LOGS_DIR / "nova.log"
@@ -54,6 +59,8 @@ def ensure_portable_dirs() -> None:
         DOWNLOADS_DIR,
         LOGS_DIR,
         ASSETS_DIR,
+        FONTS_DIR,
+        KNOWLEDGE_DIR,
     ):
         folder.mkdir(parents=True, exist_ok=True)
 

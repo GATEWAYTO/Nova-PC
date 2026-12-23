@@ -42,7 +42,7 @@ class SetupWizardWindow(ctk.CTkToplevel):
         self.on_complete = on_complete
         self.bootstrap = LocalBootstrapManager(config=config, router=router, monitor=monitor)
 
-        self.title("Nova PC v2.0 — Easy First-Launch Setup Wizard")
+        self.title("Nova PC v1.0 — Easy First-Launch Setup Wizard")
         self.geometry("840x640")
         self.minsize(760, 560)
         self.configure(fg_color=T.BG_AMOLED)
@@ -126,7 +126,7 @@ class SetupWizardWindow(ctk.CTkToplevel):
         info = self.monitor.get_static_pc_info()
         pdf_ok = "Bundled & Ready" if get_guide_pdf_path().exists() else "Will copy on launch"
         ctk.CTkLabel(
-            self.body, text="1. Welcome to Nova PC v2.0 — Automatic PC & RAM Check",
+            self.body, text="1. Welcome to Nova PC v1.0 — Automatic PC & RAM Check",
             font=("Segoe UI", 15, "bold"), text_color=T.CYAN
         ).pack(anchor="w", pady=(4, 8))
 

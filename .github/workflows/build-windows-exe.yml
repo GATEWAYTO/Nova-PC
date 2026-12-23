@@ -1,4 +1,4 @@
-name: Build & Release Nova PC v5.0 (Windows 10 & 11)
+name: Build & Release Nova PC v1.0 (Windows 10 & 11)
 
 on:
   push:
@@ -57,23 +57,23 @@ jobs:
       - name: Package Portable Folder as ZIP for Release
         shell: pwsh
         run: |
-          Compress-Archive -Path "dist\NovaPC\*" -DestinationPath "dist\installer\NovaPC-v5.0-Portable.zip" -Force
-          if (-not (Test-Path "dist\installer\NovaPC-v5.0-Portable.zip")) {
-            throw "NovaPC-v5.0-Portable.zip was not generated!"
+          Compress-Archive -Path "dist\NovaPC\*" -DestinationPath "dist\installer\NovaPC-v1.0-Portable.zip" -Force
+          if (-not (Test-Path "dist\installer\NovaPC-v1.0-Portable.zip")) {
+            throw "NovaPC-v1.0-Portable.zip was not generated!"
           }
 
       - name: Upload NovaPC-Setup.exe Windows Installer Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NovaPC-v5.0-DualMode-Setup-Installer
+          name: NovaPC-v1.0-DualMode-Setup-Installer
           path: dist/installer/NovaPC-Setup.exe
           retention-days: 30
 
       - name: Upload Windows 10/11 Portable ZIP Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NovaPC-v5.0-Win10-11-Portable
-          path: dist/installer/NovaPC-v5.0-Portable.zip
+          name: NovaPC-v1.0-Win10-11-Portable
+          path: dist/installer/NovaPC-v1.0-Portable.zip
           retention-days: 30
 
       - name: Publish GitHub Release
@@ -84,5 +84,5 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             dist/installer/NovaPC-Setup.exe
-            dist/installer/NovaPC-v5.0-Portable.zip
+            dist/installer/NovaPC-v1.0-Portable.zip
             docs/NovaPC_Complete_Guide.pdf

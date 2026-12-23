@@ -33,7 +33,7 @@ GUARDED_TOOLS = {"run_terminal", "write_file", "download_file", "gui_action"}
 
 class NovaChatWindow(ctk.CTk):
     """
-    Nova PC v2.0 — ITACHI-Style Floating AMOLED Dark + Cyan Cockpit HUD.
+    Nova PC v1.0 — ITACHI-Style Floating AMOLED Dark + Cyan Cockpit HUD.
     - Always-on-top toggleable cockpit with global hotkeys (Ctrl+Alt+V/Space/H/X/Y/N/End)
     - Y/N permission approval card before guarded PC actions
     - Emergency Stop pause lock (unlocked by typing 'resume')
@@ -77,7 +77,7 @@ class NovaChatWindow(ctk.CTk):
             on_status=lambda st: self.after(0, lambda s=st: self._set_status(s)),
         )
 
-        self.title("Nova PC v2.0 — Local-First AI Cockpit")
+        self.title("Nova PC v1.0 — Local-First AI Cockpit")
         self.geometry("1080x720")
         self.minsize(840, 580)
         self.configure(fg_color=T.BG_AMOLED)
@@ -401,7 +401,7 @@ class NovaChatWindow(ctk.CTk):
         if not recent:
             self.append_bubble(
                 "assistant",
-                "नमस्ते मालिक! Nova PC v2.0 (Local-First Cockpit) 24/7 तैयार है।\n"
+                "नमस्ते मालिक! Nova PC v1.0 (Local-First Cockpit) 24/7 तैयार है।\n"
                 "Hotkeys: Ctrl+Alt+V (Voice) | Ctrl+Alt+Space (Type) | Ctrl+Alt+H (HUD) | Ctrl+Alt+X (Mute) | Ctrl+Alt+End (Stop)\n"
                 "Click 'Help ?' anytime for the full manual, hotkeys, and offline PDF guide.",
                 meta="Ready",
@@ -572,7 +572,7 @@ class NovaChatWindow(ctk.CTk):
                     pystray.MenuItem("Optimize PC", lambda _i, _m: self.after(0, self._optimize_btn)),
                     pystray.MenuItem("Settings", lambda _i, _m: self.after(0, self.open_settings)),
                 )
-                self._tray_icon = pystray.Icon("NovaPC", img, "Nova PC v2.0 (24/7 Local-First)", menu)
+                self._tray_icon = pystray.Icon("NovaPC", img, "Nova PC v1.0 (24/7 Local-First)", menu)
                 self._tray_icon.run()
             except Exception as exc:
                 logger.debug("System tray unavailable: %s", exc)

@@ -7,7 +7,7 @@ import threading
 from datetime import datetime
 from typing import Any, Dict, List
 
-from src.paths import CHAT_DB_FILE, SETTINGS_FILE, ensure_portable_dirs
+from src.paths import CHAT_DB_FILE, FONTS_DIR, SETTINGS_FILE, ensure_portable_dirs
 
 LOCAL_MODEL_CATALOG: List[Dict[str, str]] = [
     {"tag": "qwen3.5:0.8b", "name": "Qwen 3.5 (0.8B) - Ultra Light", "params": "0.8B", "size": "1.2-1.3 GB", "ram": "4-8 GB RAM", "best_for": "Fastest response on low-RAM laptops (text + vision)"},
@@ -21,6 +21,32 @@ LOCAL_MODEL_CATALOG: List[Dict[str, str]] = [
     {"tag": "gemma3:4b", "name": "Gemma 3 (4B) - Vision + Chat", "params": "4B", "size": "~3.3 GB", "ram": "8-12 GB RAM", "best_for": "Screen narration (vision) + general chat"},
     {"tag": "qwen3.5:4b", "name": "Qwen 3.5 (4B) - Best 4B All-Rounder", "params": "4B", "size": "3.3-4.0 GB", "ram": "8-16 GB RAM", "best_for": "Best 4B reasoning, vision, Hindi & PC agent"},
     {"tag": "deepseek-r1:8b", "name": "DeepSeek R1 (8B) - Heavy Reasoning", "params": "8B", "size": "~4.9 GB", "ram": "16 GB+ RAM", "best_for": "Deep reasoning on 16GB+ RAM / GPU systems"},
+]
+
+
+FONT_PRESETS: List[Dict[str, str]] = [
+    {"id": "modern_glass", "name": "1. Modern Glass (Segoe UI Variable)", "css": "'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif", "style": "Clean futuristic Windows 11 glass"},
+    {"id": "scifi_cockpit", "name": "2. Sci-Fi Cockpit (Bahnschrift)", "css": "'Bahnschrift', 'Segoe UI', sans-serif", "style": "Condensed aerospace HUD telemetry"},
+    {"id": "cyber_mono", "name": "3. Cyber Terminal (Cascadia Mono)", "css": "'Cascadia Mono', 'Consolas', 'Courier New', monospace", "style": "Sharp hacker & developer cockpit"},
+    {"id": "hindi_crisp", "name": "4. Hindi & English Crisp (Nirmala UI)", "css": "'Nirmala UI', 'Segoe UI', sans-serif", "style": "Best clarity for Devanagari Hindi + English"},
+    {"id": "futuristic_tech", "name": "5. Futuristic Tech (Agency FB)", "css": "'Agency FB', 'Bahnschrift', 'Segoe UI', sans-serif", "style": "Tall sci-fi Jarvis-style display"},
+    {"id": "clean_geometric", "name": "6. Clean Geometric (Century Gothic)", "css": "'Century Gothic', 'Trebuchet MS', sans-serif", "style": "Ultra-sleek rounded geometric HUD"},
+    {"id": "minimal_sans", "name": "7. Minimalist Sans (Calibri)", "css": "'Calibri', 'Segoe UI', sans-serif", "style": "Soft low-eye-strain daily reading"},
+    {"id": "sharp_display", "name": "8. Sharp Display (Trebuchet MS)", "css": "'Trebuchet MS', 'Segoe UI', sans-serif", "style": "High-contrast crisp dashboard text"},
+    {"id": "soft_modern", "name": "9. Soft Modern (Candara)", "css": "'Candara', 'Segoe UI', sans-serif", "style": "Elegant friendly humanist sans"},
+    {"id": "classic_editorial", "name": "10. Classic Editorial (Georgia)", "css": "'Georgia', 'Cambria', serif", "style": "High-readability study & notes serif"},
+]
+
+HUD_ANCHORS: List[str] = [
+    "top-left",
+    "top-center",
+    "top-right",
+    "left-middle",
+    "right-middle",
+    "bottom-left",
+    "bottom-center",
+    "bottom-right",
+    "custom",
 ]
 
 VOICE_PRESETS: Dict[str, Dict[str, str]] = {
@@ -37,7 +63,19 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
         "first_run_completed": False,
         "theme": "amoled_cyan",
         "always_on_top": True,
-        "glass_opacity": 0.94,
+        "glass_opacity": 0.92,
+        "font_id": "scifi_cockpit",
+        "font_scale": "normal",
+        "custom_font_family": "",
+        "hud_layout_mode": "floating_4panel",
+        "hud_margin": 16,
+        "hud_drag_unlocked": True,
+        "hud_panels": {
+            "top_clock": {"enabled": True, "anchor": "top-center", "x": None, "y": None, "width": 390, "height": 96},
+            "left_stats": {"enabled": True, "anchor": "left-middle", "x": None, "y": None, "width": 286, "height": 500},
+            "right_planner": {"enabled": True, "anchor": "right-middle", "x": None, "y": None, "width": 296, "height": 520},
+            "bottom_orb": {"enabled": True, "anchor": "bottom-center", "x": None, "y": None, "width": 660, "height": 176},
+        },
         "start_minimized": False,
     },
     "ai": {
@@ -47,6 +85,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
         "fallback_order": ["local", "gemini", "groq", "openai", "anthropic", "openrouter", "grok", "cloudflare"],
         "temperature": 0.6,
         "max_tokens": 1024,
+        "max_agent_steps": 8,
         "quick_answer_mode": True,
         "quick_max_tokens": 384,
         "stream_responses": True,
@@ -96,6 +135,11 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
         "greet_on_startup": True,
         "greet_on_lid_open": True,
         "speak_system_brief_on_wake": False,
+        "instant_ack_enabled": True,
+        "phrase_streaming_tts": True,
+        "barge_in_enabled": False,
+        "barge_in_threshold": 0.045,
+        "continuous_conversation": False,
     },
     "accessibility": {
         "blind_mode_enabled": True,
@@ -248,3 +292,26 @@ class ConfigManager:
                 conn.commit()
             finally:
                 conn.close()
+
+
+def list_available_fonts() -> List[Dict[str, str]]:
+    """Return the 10 built-in fonts plus any custom .ttf/.otf fonts in NovaPC/assets/fonts/."""
+    out = copy.deepcopy(FONT_PRESETS)
+    try:
+        if FONTS_DIR.exists():
+            for p in sorted(FONTS_DIR.iterdir()):
+                if p.is_file() and p.suffix.lower() in (".ttf", ".otf", ".woff2"):
+                    fam = p.stem.replace("_", " ").replace("-", " ").strip()
+                    out.append(
+                        {
+                            "id": f"file:{p.name}",
+                            "name": f"Custom: {fam} ({p.name})",
+                            "css": f"'{fam}', 'Segoe UI', sans-serif",
+                            "style": "Installed custom font file",
+                            "file_uri": p.resolve().as_uri(),
+                            "family": fam,
+                        }
+                    )
+    except Exception:
+        pass
+    return out

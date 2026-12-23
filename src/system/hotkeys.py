@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 """
-Global Win32 Hotkey Manager for Nova PC v4.0 (10 Hotkeys: ITACHI + Blind + Dictation).
+Global Win32 Hotkey Manager for Nova PC v1.0 (11 Global Hotkeys: HUD + Voice + Blind + Dictation + Select-Text AI).
 Works globally over any Windows 10/11 app:
   Ctrl + Alt + V      -> Push-to-Talk Voice
   Ctrl + Alt + Space  -> Quick Type (open futuristic HUD + focus input)
@@ -33,6 +33,7 @@ MOD_NOREPEAT = 0x4000
 
 VK_SPACE = 0x20
 VK_END = 0x23
+VK_A = 0x41
 VK_D = 0x44
 VK_H = 0x48
 VK_L = 0x4C
@@ -53,6 +54,7 @@ HOTKEY_SPECS = [
     (8, "read_screen", MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_R, "Ctrl+Alt+R"),
     (9, "list_buttons", MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_L, "Ctrl+Alt+L"),
     (10, "toggle_dictation", MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_D, "Ctrl+Alt+D"),
+    (11, "select_text_action", MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_A, "Ctrl+Alt+A"),
 ]
 
 

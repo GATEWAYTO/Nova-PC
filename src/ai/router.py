@@ -21,7 +21,7 @@ logger = logging.getLogger("NovaPC.AIRouter")
 
 class AIRouter:
     """
-    Local-First Streaming AI Router (v4.0):
+    Local-First Streaming AI Router (v1.0):
     - Supports real-time SSE token streaming ('stream': True) so answers appear word-by-word.
     - Reports live thinking phases ('Analyzing', 'Loading Model', 'Generating Tokens') + ETA.
     - Quick-Answer Mode keeps answers concise and fast on local CPU.
