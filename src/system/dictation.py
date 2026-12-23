@@ -96,59 +96,39 @@ class LiveDictationManager:
             pass
 
     def _loop(self) -> None:
-        try:
-            import speech_recognition as sr
-        except ImportError:
-            self._active = False
-            self.on_state_change(False, "SpeechRecognition not installed for Live Dictation.")
-            return
+        from src.voice.stt import VoiceListener
 
-        rec = sr.Recognizer()
-        rec.pause_threshold = 0.7
-        rec.dynamic_energy_threshold = True
-        lang = self.config.get("voice", "stt_language", default="hi-IN")
-        mic_idx = self.config.get("voice", "mic_device_index", default=None)
+        # Reuse VoiceListener's sounddevice-native Vosk + Google STT pipeline (zero PyAudio dependency)
+        temp_listener = VoiceListener(self.config, on_transcript=lambda _t: None)
+        while self._active:
+            try:
+                text = temp_listener.listen_once(timeout=4, phrase_time_limit=12)
+            except Exception as exc:
+                logger.error("LiveDictation listen error: %s", exc)
+                time.sleep(0.5)
+                continue
 
-        try:
-            with sr.Microphone(device_index=mic_idx) as source:
-                rec.adjust_for_ambient_noise(source, duration=0.4)
-                while self._active:
-                    try:
-                        audio = rec.listen(source, timeout=4, phrase_time_limit=12)
-                    except sr.WaitTimeoutError:
-                        continue
-                    except Exception:
-                        continue
+            if not self._active:
+                break
+            if not text:
+                continue
 
-                    if not self._active:
-                        break
-                    try:
-                        text = rec.recognize_google(audio, language=lang).strip()
-                    except Exception:
-                        continue
-                    if not text:
-                        continue
+            tl = text.lower().strip()
+            if any(p in tl for p in STOP_PHRASES):
+                self.stop()
+                break
+            if any(p == tl for p in SEND_PHRASES):
+                self._press_key("enter")
+                self.on_typed_text("[ENTER]")
+                continue
+            if any(p == tl for p in NEWLINE_PHRASES):
+                self._press_key("enter")
+                self.on_typed_text("[NEW LINE]")
+                continue
+            if any(p == tl for p in DELETE_PHRASES):
+                self._press_key("backspace")
+                self.on_typed_text("[BACKSPACE]")
+                continue
 
-                    tl = text.lower()
-                    if any(p in tl for p in STOP_PHRASES):
-                        self.stop()
-                        break
-                    if any(p == tl for p in SEND_PHRASES):
-                        self._press_key("enter")
-                        self.on_typed_text("[ENTER]")
-                        continue
-                    if any(p == tl for p in NEWLINE_PHRASES):
-                        self._press_key("enter")
-                        self.on_typed_text("[NEW LINE]")
-                        continue
-                    if any(p == tl for p in DELETE_PHRASES):
-                        self._press_key("backspace")
-                        self.on_typed_text("[BACKSPACE]")
-                        continue
-
-                    self._inject_text(text)
-                    self.on_typed_text(text)
-        except Exception as exc:
-            logger.error("LiveDictation loop error: %s", exc)
-            self._active = False
-            self.on_state_change(False, f"Dictation error: {exc}")
+            self._inject_text(text)
+            self.on_typed_text(text)

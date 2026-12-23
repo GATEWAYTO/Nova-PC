@@ -1,11 +1,11 @@
-; Nova PC v1.0.1 — Dual-Mode Inno Setup 6 Windows 10 & 11 Installer
+; Nova PC v1.0.2 — Dual-Mode Inno Setup 6 Windows 10 & 11 Installer
 ; Offers TWO installation modes right inside the setup wizard:
 ;   Mode 1: Normal PC Installation (Standard install, Desktop/Start Menu shortcuts, 24/7 Boot Auto-Start)
 ;   Mode 2: Pendrive / Portable USB Mode (Installs onto USB drive, creates autorun.inf + Launch_NovaPC.bat,
 ;           zero host-PC clutter, and optionally installs NovaUSBWatcher.exe on this PC for true plug-in auto-run!)
 
 #define MyAppName "Nova PC"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.0.2"
 #define MyAppPublisher "Nova PC"
 #define MyAppExeName "NovaPC.exe"
 #define MyAppGuidePdf "docs\NovaPC_Complete_Guide.pdf"
@@ -38,6 +38,10 @@ RestartApplications=no
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
+
+; PC & Voice Permissions (asked right during installation so voice works immediately)
+Name: "micperm"; Description: "Grant Desktop Microphone Permission in Windows Privacy (required to talk to Nova PC)"; GroupDescription: "Voice & PC Permissions (Recommended):"
+Name: "fwrule"; Description: "Allow Nova PC through Windows Defender Firewall (for Local & Cloud AI)"; GroupDescription: "Voice & PC Permissions (Recommended):"
 ; Normal PC Mode tasks
 Name: "desktopicon"; Description: "Create a &Desktop shortcut for Nova PC"; GroupDescription: "Normal PC Shortcuts:"; Check: not IsPendriveMode
 Name: "desktoppdf"; Description: "Create a &Desktop shortcut for the Offline Setup Guide (PDF)"; GroupDescription: "Normal PC Shortcuts:"; Check: not IsPendriveMode
@@ -80,6 +84,10 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 Name: "{autodesktop}\Nova PC Guide (PDF)"; Filename: "{app}\{#MyAppGuidePdf}"; Tasks: desktoppdf; Comment: "Open Nova PC Offline Setup & Hotkeys PDF Manual"
 
 [Registry]
+
+; Grant Windows 10/11 Microphone Privacy access for desktop apps when approved during setup
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"; ValueType: string; ValueName: "Value"; ValueData: "Allow"; Tasks: micperm
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged"; ValueType: string; ValueName: "Value"; ValueData: "Allow"; Tasks: micperm
 ; Normal PC Mode: auto-start NovaPC.exe on Windows boot
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "NovaPC"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: autostart
 
@@ -89,7 +97,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 
 ; Grant Windows Firewall inbound rule for NovaPC.exe
-Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Nova PC"" dir=in action=allow program=""{app}\NovaPC.exe"" enable=yes"; Flags: runhidden
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Nova PC"" dir=in action=allow program=""{app}\NovaPC.exe"" enable=yes"; Flags: runhidden; Tasks: fwrule
 ; Open Windows Microphone Privacy Settings so desktop app access can be confirmed
 Filename: "cmd.exe"; Parameters: "/c start ms-settings:privacy-microphone"; Description: "Check Windows Microphone Permission"; Flags: postinstall nowait shellexec skipifsilent
 Filename: "{localappdata}\NovaPC-USBWatcher\NovaUSBWatcher.exe"; Flags: nowait runhidden; Tasks: usbautorun

@@ -14,6 +14,7 @@ import platform
 import shutil
 import subprocess
 import time
+import zipfile
 from typing import Callable, Tuple
 
 import requests
@@ -23,6 +24,7 @@ from src.config_manager import ConfigManager
 from src.paths import (
     OLLAMA_MODELS_DIR,
     OLLAMA_RUNTIME_DIR,
+    VOSK_MODELS_DIR,
     ensure_portable_dirs,
     get_guide_pdf_path,
 )
@@ -31,6 +33,77 @@ from src.system.monitor import SystemMonitor
 logger = logging.getLogger("NovaPC.Bootstrap")
 
 OLLAMA_WIN_INSTALLER_URL = "https://ollama.com/download/OllamaSetup.exe"
+
+
+VOSK_MODEL_CATALOG = [
+    {
+        "id": "vosk-model-small-en-in-0.4",
+        "name": "Indian English (Small ~36 MB — Best for Hinglish & Indian Accent)",
+        "size": "36 MB",
+        "url": "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip",
+    },
+    {
+        "id": "vosk-model-small-hi-0.22",
+        "name": "Hindi Native (Small ~42 MB — Devanagari Hindi)",
+        "size": "42 MB",
+        "url": "https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip",
+    },
+    {
+        "id": "vosk-model-small-en-us-0.15",
+        "name": "US English (Small ~40 MB — General English)",
+        "size": "40 MB",
+        "url": "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
+    },
+]
+
+
+def check_windows_mic_permission() -> dict:
+    """Inspect Windows 10/11 Microphone Privacy ConsentStore for current user."""
+    if platform.system() != "Windows":
+        return {"supported": False, "allowed": True, "detail": "Non-Windows OS"}
+    try:
+        import winreg
+
+        base = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
+        app_val = "Unknown"
+        desk_val = "Unknown"
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base) as k:
+                app_val = str(winreg.QueryValueEx(k, "Value")[0])
+        except Exception:
+            pass
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, base + r"\NonPackaged") as k:
+                desk_val = str(winreg.QueryValueEx(k, "Value")[0])
+        except Exception:
+            pass
+        allowed = (app_val.lower() != "deny") and (desk_val.lower() != "deny")
+        return {
+            "supported": True,
+            "allowed": allowed,
+            "apps_value": app_val,
+            "desktop_value": desk_val,
+            "detail": f"Windows Mic Privacy -> Apps: {app_val} | Desktop Apps: {desk_val}",
+        }
+    except Exception as exc:
+        return {"supported": True, "allowed": True, "detail": f"Check skipped: {exc}"}
+
+
+def enable_windows_mic_permission_user() -> tuple:
+    """Set HKCU microphone & NonPackaged desktop-app consent to Allow (mirrors toggling On in Settings)."""
+    if platform.system() != "Windows":
+        return True, "Non-Windows OS"
+    try:
+        import winreg
+
+        base = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"
+        for sub in (base, base + r"\NonPackaged"):
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, sub) as k:
+                winreg.SetValueEx(k, "Value", 0, winreg.REG_SZ, "Allow")
+        return True, "Windows Desktop Microphone permission set to Allow."
+    except Exception as exc:
+        return False, f"Could not update Windows Mic Privacy registry: {exc}"
+
 
 
 class LocalBootstrapManager:
@@ -164,3 +237,77 @@ class LocalBootstrapManager:
             return False, "Ollama installer finished, please restart NovaPC.exe once so Windows refreshes PATH."
         except Exception as exc:
             return False, f"Auto-download failed ({exc}). Click 'Install Ollama' manually."
+
+    def run_vosk_setup(
+        self,
+        model_id: str,
+        progress_cb: Callable[[str], None],
+    ) -> Tuple[bool, str]:
+        """One-Click Offline Vosk Audio Input Installer & Live Mic Verifier."""
+        ensure_portable_dirs()
+        VOSK_MODELS_DIR.mkdir(parents=True, exist_ok=True)
+        entry = next((m for m in VOSK_MODEL_CATALOG if m["id"] == model_id), VOSK_MODEL_CATALOG[0])
+        mid = entry["id"]
+        target_dir = VOSK_MODELS_DIR / mid
+        zip_file = VOSK_MODELS_DIR / f"{mid}.zip"
+
+        # Step 1: Ensure Windows desktop microphone permission is enabled
+        progress_cb("[1/4] Checking & enabling Windows Microphone permission for desktop apps...")
+        enable_windows_mic_permission_user()
+
+        # Step 2: Download official Vosk model zip if not already extracted
+        if not (target_dir.exists() and ((target_dir / "conf").exists() or (target_dir / "am").exists())):
+            try:
+                progress_cb(f"[2/4] Downloading {mid} ({entry['size']}) from alphacephei.com...")
+                with requests.get(entry["url"], stream=True, timeout=300) as r:
+                    r.raise_for_status()
+                    total = int(r.headers.get("content-length") or 0)
+                    done = 0
+                    with open(zip_file, "wb") as f:
+                        for chunk in r.iter_content(chunk_size=131072):
+                            if chunk:
+                                f.write(chunk)
+                                done += len(chunk)
+                                if total > 0:
+                                    pct = int((done / total) * 100)
+                                    progress_cb(f"[2/4] Downloading {mid}: {pct}%")
+            except Exception as exc:
+                return False, f"Vosk download failed: {exc}"
+
+            # Step 3: Extract cleanly
+            try:
+                progress_cb(f"[3/4] Extracting {mid} into {VOSK_MODELS_DIR}...")
+                with zipfile.ZipFile(zip_file, "r") as zf:
+                    zf.extractall(VOSK_MODELS_DIR)
+                try:
+                    zip_file.unlink(missing_ok=True)
+                except Exception:
+                    pass
+            except Exception as exc:
+                return False, f"Vosk extraction failed: {exc}"
+        else:
+            progress_cb(f"[2/4] Vosk model '{mid}' is already installed locally!")
+
+        # Step 4: Verify Vosk loads & probe microphone
+        progress_cb(f"[4/4] Verifying offline Vosk engine & testing your microphone...")
+        try:
+            from vosk import Model, SetLogLevel
+
+            SetLogLevel(-1)
+            _ = Model(str(target_dir))
+        except Exception as exc:
+            return False, f"Vosk model extracted, but loading failed: {exc}"
+
+        self.config.set("voice", "vosk_model", mid)
+        self.config.set("voice", "stt_engine", "auto")
+        from src.voice.stt import probe_microphone
+
+        dev_idx = self.config.get("voice", "mic_device_index", default=None)
+        probe = probe_microphone(device_index=dev_idx, duration=0.8)
+        if probe.get("ok"):
+            msg = f"Vosk Audio Ready ({mid})! {probe['message']}"
+            progress_cb("ALL VOICE CHECKS PASSED! " + msg)
+            return True, msg
+        msg = f"Vosk model ({mid}) installed, but mic check reported: {probe.get('message')}"
+        progress_cb(msg)
+        return True, msg

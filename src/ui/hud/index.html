@@ -314,16 +314,18 @@
     </div>
   </div>
 
-  <!-- MODAL: Zero-Click Local AI Setup -->
+  <!-- MODAL: Zero-Click Local AI & Vosk Voice Setup Wizard -->
   <div class="modal-backdrop" id="setupModal">
     <div class="modal">
       <div class="modal-hdr">
-        <h2>NOVA PC v1.0 — ZERO-CLICK LOCAL AI SETUP</h2>
+        <h2>NOVA PC v1.0.2 — LOCAL AI &amp; VOSK AUDIO SETUP WIZARD</h2>
         <button class="btn" onclick="closeModal('setupModal')">Close</button>
       </div>
       <div class="code-box" id="pcSpecsBox">Detecting PC hardware &amp; GTX 1650 GPU...</div>
+
+      <div class="card-hdr" style="margin-top:4px;"><span>STEP 1 — LOCAL OLLAMA AI BRAIN</span></div>
       <div class="field">
-        <label>Select Local Ollama Model (GTX 1650 4GB VRAM Best Fit: qwen3.5:2b)</label>
+        <label>Select Local Ollama Model (GTX 1650 4GB VRAM Best Fit: qwen3.5:2b | CPU Best Fit: qwen2.5:1.5b)</label>
         <select id="wizModelSelect"></select>
       </div>
       <div class="code-box" id="wizStatus">Ready to auto-setup isolated Ollama server &amp; verify live AI reply.</div>
@@ -331,6 +333,24 @@
         <button class="btn btn-active" onclick="runZeroClickSetup()">One-Click Auto-Setup Local AI</button>
         <button class="btn" onclick="openPdfGuide()">Open Offline PDF Manual</button>
         <button class="btn" onclick="testGreeting()">Test Hindi Greeting</button>
+      </div>
+
+      <div class="card-hdr" style="margin-top:8px;"><span>STEP 2 — OFFLINE VOSK AUDIO INPUT &amp; MIC PERMISSION WIZARD</span></div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Select Offline Vosk Voice Model (Zero Lag, 100% Offline)</label>
+          <select id="wizVoskSelect"></select>
+        </div>
+        <div class="field">
+          <label>Select Input Microphone (Laptop Mic or Phone AudioRelay)</label>
+          <select id="wizMicSelect" onchange="saveMicSelection()"></select>
+        </div>
+      </div>
+      <div class="code-box" id="wizVoskStatus">Ready to download offline Vosk voice engine &amp; register Windows Microphone permission.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-active" onclick="runVoskSetupUI()">One-Click Install Vosk Audio</button>
+        <button class="btn btn-success" onclick="testMicUI()">Test Mic &amp; Register Permission</button>
+        <button class="btn" onclick="openWinMicPrivacyUI()">Open Windows Mic Privacy</button>
       </div>
     </div>
   </div>

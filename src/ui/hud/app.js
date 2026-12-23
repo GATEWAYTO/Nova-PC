@@ -752,9 +752,34 @@ async function openSetupModal() {
   document.getElementById("pcSpecsBox").textContent = info.summary || "";
   const sel = document.getElementById("wizModelSelect");
   sel.innerHTML = (info.catalog || []).map(m => `<option value="${escapeHtml(m.tag)}" ${m.tag === info.recommended_tag ? "selected" : ""}>${escapeHtml(m.name)} (${escapeHtml(m.size)})</option>`).join("");
+
+  const vsel = document.getElementById("wizVoskSelect");
+  if (vsel) {
+    vsel.innerHTML = (info.vosk_catalog || []).map(v => `<option value="${escapeHtml(v.id)}" ${v.id === info.selected_vosk ? "selected" : ""}>${escapeHtml(v.name)}</option>`).join("");
+  }
+  const msel = document.getElementById("wizMicSelect");
+  if (msel) {
+    const curMic = info.selected_mic == null ? "default" : String(info.selected_mic);
+    msel.innerHTML = (info.microphones || []).map(m => {
+      const val = m.index == null ? "default" : String(m.index);
+      return `<option value="${escapeHtml(val)}" ${val === curMic ? "selected" : ""}>${escapeHtml(m.name)}</option>`;
+    }).join("");
+  }
+  const vst = document.getElementById("wizVoskStatus");
+  if (vst) {
+    const permTxt = (info.mic_permission && info.mic_permission.detail) ? info.mic_permission.detail : "Mic ready";
+    vst.textContent = info.vosk_installed
+      ? `Installed Offline Vosk Model: ${info.vosk_installed} | ${permTxt}`
+      : `No offline Vosk model installed yet (Online sounddevice mic still works). Click 'One-Click Install Vosk Audio' for 100% offline voice! | ${permTxt}`;
+  }
 }
 function runZeroClickSetup() { if (api()) api().run_zero_click_setup(document.getElementById("wizModelSelect").value); }
+function runVoskSetupUI() { if (api()) api().run_vosk_setup(document.getElementById("wizVoskSelect").value); }
+function saveMicSelection() { if (api()) api().set_mic_device(document.getElementById("wizMicSelect").value); }
+function testMicUI() { if (api()) api().test_and_register_mic(); }
+function openWinMicPrivacyUI() { if (api()) api().open_windows_mic_privacy(); }
 window.novaSetWizStatus = function(s) { document.getElementById("wizStatus").textContent = s; };
+window.novaSetVoskStatus = function(s) { const el = document.getElementById("wizVoskStatus"); if (el) el.textContent = s; };
 window.novaSetAiStatus = function(s) { document.getElementById("aiTestStatus").textContent = s; };
 function testProvider(name) { if (api()) api().test_provider(name); }
 function pullSelectedModel() { if (api()) api().pull_local_model(document.getElementById("sLocalModel").value); }
