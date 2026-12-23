@@ -1,14 +1,15 @@
-name: Build Nova PC v5.0 Installer & Portable (Windows 10 & 11)
+name: Build & Release Nova PC v5.0 (Windows 10 & 11)
 
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-win10-11:
@@ -16,10 +17,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
@@ -53,16 +54,35 @@ jobs:
           }
           Get-FileHash "dist\installer\NovaPC-Setup.exe" -Algorithm SHA256 | Format-List
 
+      - name: Package Portable Folder as ZIP for Release
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "dist\NovaPC\*" -DestinationPath "dist\installer\NovaPC-v5.0-Portable.zip" -Force
+          if (-not (Test-Path "dist\installer\NovaPC-v5.0-Portable.zip")) {
+            throw "NovaPC-v5.0-Portable.zip was not generated!"
+          }
+
       - name: Upload NovaPC-Setup.exe Windows Installer Artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: NovaPC-v5.0-DualMode-Setup-Installer
           path: dist/installer/NovaPC-Setup.exe
           retention-days: 30
 
-      - name: Upload Windows 10/11 Portable Folder Artifact
-        uses: actions/upload-artifact@v7
+      - name: Upload Windows 10/11 Portable ZIP Artifact
+        uses: actions/upload-artifact@v4
         with:
           name: NovaPC-v5.0-Win10-11-Portable
-          path: dist/NovaPC/
+          path: dist/installer/NovaPC-v5.0-Portable.zip
           retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/installer/NovaPC-Setup.exe
+            dist/installer/NovaPC-v5.0-Portable.zip
+            docs/NovaPC_Complete_Guide.pdf
